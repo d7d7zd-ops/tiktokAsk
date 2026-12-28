@@ -1,0 +1,29 @@
+import { META } from '../levels/gen.js';
+import { LETTERS, TEAM } from '../vox/palette.js';
+/** 主播控制台（不进直播画面） */
+export function buildPanel(root, G) {
+  root.innerHTML = `
+  <header><h1>Voxel Watch!</h1><p>方块大眼萌 · 主播控制台</p></header>
+  <section><h2>发一条弹幕试试</h2>
+    <div class="abcd">${LETTERS.map((l, i) => `<button type="button" data-say="${l}" style="--c:#${TEAM[i].toString(16)}">${l}</button>`).join('')}</div>
+    <form id="chatform"><label class="sr" for="chatin">弹幕内容</label><input id="chatin" maxlength="40" autocomplete="off" placeholder="输入 A / B / C / D 或 1–4"><button>发送</button></form>
+    <p class="hint">你的小人头顶有白色名牌。键盘 A B C D 也可以。</p></section>
+  <section><h2>模拟直播间</h2>
+    <label class="row" for="vw"><span>观众人数</span><output id="vwo">70</output></label><input type="range" id="vw" min="10" max="180" step="5" value="70">
+    <label class="row" for="lv"><span>下一题指定关卡</span></label><select id="lv"><option value="">随机（按难度曲线）</option>${Object.entries(META).map(([k, [n, r]]) => `<option value="${k}">第${r}关池 · ${n}</option>`).join('')}</select>
+    <div class="btns"><button type="button" id="skip">跳到下一拍</button><button type="button" id="pause">暂停</button><button type="button" id="speed">速度 1×</button></div></section>
+  <section><h2>画面</h2><div class="btns"><button type="button" id="snd">声音：开</button><button type="button" id="fd">模拟公屏：开</button><button type="button" id="ql">画质：自动</button></div><p class="hint">H 键隐藏控制台，开播时只留竖屏画面。</p></section>
+  <section class="ledger"><h2>本场答案账本</h2><p class="hint" id="lgh"></p><ol id="lg"></ol></section>`;
+  const $ = s => root.querySelector(s), say = t => G.live.emit('chat', { uniqueId: 'you', nickname: '你', comment: t, you: true });
+  root.querySelectorAll('[data-say]').forEach(b => (b.onclick = () => say(b.dataset.say)));
+  $('#chatform').onsubmit = e => { e.preventDefault(); const v = $('#chatin').value.trim(); if (v) say(v); $('#chatin').value = ''; };
+  $('#vw').oninput = e => { $('#vwo').textContent = e.target.value; G.live.setViewers(+e.target.value); }; $('#lv').onchange = e => { G.dir.force = e.target.value || null; };
+  $('#skip').onclick = () => G.skip(); $('#pause').onclick = e => { G.paused = !G.paused; e.target.textContent = G.paused ? '继续' : '暂停'; }; $('#speed').onclick = e => { G.speed = G.speed === 1 ? 2 : G.speed === 2 ? 0.5 : 1; e.target.textContent = `速度 ${G.speed}×`; };
+  const snd = () => { $('#snd').textContent = '声音：' + (G.audio.on ? '开' : '关'); }; $('#snd').onclick = () => { G.audio.unlock(); G.audio.setOn(!G.audio.on); snd(); }; $('#fd').onclick = e => { const off = document.body.classList.toggle('nofeed'); e.target.textContent = '模拟公屏：' + (off ? '关' : '开'); };
+  const Q = ['auto', 'high', 'mid', 'low'], QN = { auto: '自动', high: '高', mid: '中', low: '低' }; $('#ql').onclick = e => { G.qmode = Q[(Q.indexOf(G.qmode) + 1) % 4]; if (G.qmode !== 'auto') G.view.setQuality(G.qmode); e.target.textContent = '画质：' + QN[G.qmode]; };
+  addEventListener('keydown', e => { if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key.toUpperCase(); if ('ABCD'.includes(k) && k.length === 1) say(k); else if (k === 'H') document.body.classList.toggle('clean'); else return; dispatchEvent(new Event('resize')); });
+  let shown = -1; return () => {
+    const L = G.dir.log, done = G.dir.phase === 'show' || G.dir.phase === 'choose' ? L.length - 1 : L.length; if (done === shown) return; shown = done; $('#lgh').textContent = done > 0 ? `已出 ${done} 题，正确答案零重复` : '每题揭晓后记录在此'; const v = $('#lv'); if (!G.dir.force) v.value = '';
+    $('#lg').replaceChildren(...L.slice(0, Math.max(0, done)).slice(-12).reverse().map(x => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'); b.textContent = LETTERS[x.letter]; b.style.background = '#' + TEAM[x.letter].toString(16); s.textContent = x.name; li.append(b, s); return li; }));
+  };
+}

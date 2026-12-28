@@ -1,0 +1,99 @@
+import * as THREE from 'three';
+import { SKINS, SKIN } from '../vox/creatures.js';
+import { makeVox, crowdDepthMaterial } from '../vox/material.js';
+import { TINT } from '../vox/palette.js';
+import { PAIR, geoCached } from '../vox/assets.js';
+import { Vox } from '../vox/model.js';
+
+export const S = 0.125; // 小人体素尺寸 → 约 1.0 x 1.9 单位
+const _o = new THREE.Object3D(), _c = new THREE.Color();
+const tint = {}; for (const k in TINT) tint[k] = [_c.setHex(TINT[k][0]).toArray(), _c.setHex(PAIR[k] || 0x444444).toArray()];
+
+class Batch {
+  constructor(scene, geo, mat, cap, depth, shadow = true) {
+    const g = geo.clone();
+    this.pose = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage);
+    this.t1 = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage);
+    this.t2 = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('iPose', this.pose); g.setAttribute('iTint', this.t1); g.setAttribute('iTint2', this.t2);
+    const m = (this.mesh = new THREE.InstancedMesh(g, mat, cap));
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = shadow; if (depth) m.customDepthMaterial = depth;
+    m.count = 0; this.cap = cap; scene.add(m);
+  }
+  push(e) {
+    const m = this.mesh, i = m.count; if (i >= this.cap) return; m.count++;
+    _o.position.set(e.x, e.y, e.z);
+    _o.rotation.set(e.rx || 0, e.ry || 0, e.rz || 0, 'YXZ');
+    if (e.q) _o.quaternion.copy(e.q);
+    const s = e.s || 1; _o.scale.set(s * (e.sx || 1), s * (e.sy || 1), s * (e.sz || e.sx || 1));
+    _o.updateMatrix(); m.setMatrixAt(i, _o.matrix);
+    this.pose.setXYZW(i, e.leg || 0, e.al || 0, e.ar || 0, e.head || 0);
+    const t = tint[e.color] || tint.red;
+    this.t1.setXYZW(i, t[0][0], t[0][1], t[0][2], e.flash || 0); this.t2.setXYZ(i, ...t[1]);
+  }
+  flush() {
+    const m = this.mesh; m.visible = m.count > 0; if (!m.count) return;
+    m.instanceMatrix.needsUpdate = this.pose.needsUpdate = this.t1.needsUpdate = this.t2.needsUpdate = true;
+  }
+}
+const boxGeo = () => {
+  const v = new Vox(), a = 0xc58a52, b = 0xb0763f, q = 0x5b3520;
+  v.box(-5, 2, -5, 10, 11, 10, (x, y) => (y === 2 || y === 12 ? b : a)).box(-1, 12, -5, 2, 1, 10, 0xe6cf9f).box(-1, 9, 4, 2, 4, 1, 0xe6cf9f).box(-1, 9, -5, 2, 4, 1, 0xe6cf9f);
+  const Q = ['0110', '1001', '0001', '0010', '0010', '0000', '0010'];
+  Q.forEach((r, y) => [...r].forEach((p, x) => p === '1' && v.set(x - 2, 10 - y, 4, q).set(1 - x, 10 - y, -5, q)));
+  v.box(-3, 6, 4, 1, 2, 1, q).del(-3, 6, 4).set(-3, 6, 4, a).set(-3, 7, 4, a);
+  for (const [x, p] of [[-3, 1], [1, 2]]) v.box(x, 0, -2, 2, 2, 4, 0x3d3350, { p });
+  return v.geo({ s: S, anchor: [0, 0, 0] });
+};
+const crownGeo = () => {
+  const v = new Vox(), g = 0xffc933;
+  v.box(-4, 0, -4, 8, 3, 8, g, { g: 0.12 }).cut(-3, 1, -3, 6, 2, 6).box(-3, 0, -3, 6, 1, 6, 0xd63a55);
+  for (const x of [-4, -1, 3]) for (const z of [-4, 3]) v.box(x, 3, z, x === -1 ? 2 : 1, 2, 1, g, { g: 0.12 });
+  for (const z of [-1]) v.box(-4, 3, z, 1, 2, 2, g).box(3, 3, z, 1, 2, 2, g);
+  v.box(-1, 1, 3, 2, 1, 1, 0xff4d6d, { g: 0.6 }).set(-3, 1, 3, 0x4ad9ff, { g: 0.6 }).set(2, 1, 3, 0x4ad9ff, { g: 0.6 });
+  return v.geo({ s: S, anchor: [0, 0, 0] });
+};
+const ghostGeo = () => {
+  const v = new Vox(), c = 0xe9f6ff;
+  v.box(-4, 3, -4, 8, 9, 8, c).box(-3, 12, -3, 6, 1, 6, c).cut(-4, 3, -4, 1, 9, 1).cut(3, 3, -4, 1, 9, 1).cut(-4, 3, 3, 1, 9, 1).cut(3, 3, 3, 1, 9, 1);
+  for (let x = -4; x < 4; x++) for (let z = -4; z < 4; z++) if (((x >> 1) + (z >> 1)) & 1) v.del(x, 3, z).del(x, 4, z);
+  for (const x of [-3, 1]) v.box(x, 7, 3, 2, 3, 1, 0x2a2140);
+  v.box(-1, 5, 3, 2, 1, 1, 0x2a2140);
+  return v.geo({ s: S, anchor: [0, 0, 0], ao: 0.05 });
+};
+
+/** 实例化人群：每种造型一个 draw call，四肢动作在顶点着色器内完成 */
+export class Crowd {
+  constructor(scene, cap = 220) {
+    const mat = makeVox({ crowd: true, roughness: 0.55 }), dep = crowdDepthMaterial();
+    this.b = {};
+    for (const n of SKINS) this.b[n] = new Batch(scene, geoCached('sk' + n, () => SKIN[n]().geo({ s: S, anchor: [0, 0, 0], jitter: 0.03 })), mat, cap, dep);
+    this.box = new Batch(scene, geoCached('carton', boxGeo), mat, cap, dep);
+    this.crown = new Batch(scene, geoCached('crownW', crownGeo), mat, 24, dep);
+    const gm = makeVox({ crowd: true, transparent: true, opacity: 0.5, depthWrite: false, roughness: 0.3 });
+    gm.userData.u.uAdd.value.setRGB(0.1, 0.22, 0.34);
+    this.ghost = new Batch(scene, geoCached('ghostW', ghostGeo), gm, cap, null, false);
+    this.ghost.mesh.renderOrder = 5;
+    this.all = [...Object.values(this.b), this.box, this.crown, this.ghost];
+  }
+  begin() { for (const b of this.all) b.mesh.count = 0; }
+  add(e) { this.b[e.skin].push(e); if (e.crown) this.addCrown(e); }
+  addCrown(e) { const h = CROWN_Y[e.skin] || 1.8, s = e.s || 1; this.crown.push({ ...e, y: e.y + h * s * (e.sy || 1), z: e.z + Math.sin(e.rx || 0) * h * s, s: s * 1.15, leg: 0, al: 0, ar: 0, head: 0 }); }
+  end() { for (const b of this.all) b.flush(); }
+}
+export const CROWN_Y = {}; // 头顶高度
+for (const n of SKINS) { let t = 0; for (const v of SKIN[n]().m.values()) if (Math.abs(v.x + 0.5) < 3 && v.y > t) t = v.y; CROWN_Y[n] = Math.min((t + 1) * S, 15 * S); }
+/** 小人散架用的颜色样本 */
+const samp = {};
+export function skinBricks(skin, color) {
+  const id = skin + color; if (samp[id]) return samp[id];
+  const v = SKIN[skin]().bricks({ s: S, anchor: [0, 0, 0] });
+  const src = [...SKIN[skin]().m.values()], out = [];
+  for (let i = 0; i < 22; i++) {
+    const q = src[Math.floor((i + 0.5) / 22 * src.length)], c = new THREE.Color(q.c);
+    if (q.t === 1) c.multiply(new THREE.Color(TINT[color][0])); if (q.t === 2) c.multiply(new THREE.Color(PAIR[color]));
+    out.push({ x: q.x * S, y: q.y * S, z: q.z * S, c: c.getHex() });
+  }
+  void v; return (samp[id] = out);
+}

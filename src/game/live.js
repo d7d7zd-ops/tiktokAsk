@@ -1,0 +1,47 @@
+import { Rng } from '../core/rng.js';
+
+/**
+ * 直播事件源接口。游戏只依赖 on('chat' | 'member')，字段沿用 TikTok 直播评论的常见形状：
+ *   chat   { uniqueId, nickname, comment }
+ *   member { uniqueId, nickname }
+ * 接真实接口时：新建一个同样 emit 这两个事件的类，在 main.js 里替换 MockLive 即可。
+ */
+export class LiveSource {
+  constructor() { this.h = {}; }
+  on(e, f) { (this.h[e] ||= []).push(f); return this; }
+  emit(e, d) { for (const f of this.h[e] || []) f(d); }
+}
+/** 弹幕 → 台号(0..3) 或 -1。支持 A/a/Ａ/1/１、"AAAA"、"a!" 等 */
+export function parseChoice(txt) {
+  const s = txt.normalize('NFKC').trim().toUpperCase().replace(/[\s!！~.。?？]+$/u, '');
+  if (!/^([A-D])\1*$|^([1-4])\2*$/.test(s)) return -1;
+  const c = s[0]; return c >= 'A' ? c.charCodeAt(0) - 65 : +c - 1;
+}
+const NAMES = 'Mika_07,luna.moon,小鱼干,Tomás,ayşe♡,NoobKing,Priya✨,ジュン,민지쓰,Omar.K,chloe_x,BigBen,阿柴不柴,Sofía,Кот Борис,pixelpapa,Yuki,Diego99,Nana🍌,Kwame,lil.toast,Hana하나,Marek,Zoë,熊猫快跑,Ravi,ElenaP,sk8rboi,Ngọc,Jules,mochi_mo,Big Tony,Aïcha,Leo🦁,可乐加冰,Fatima,Oskar,Bruna,タコ焼き,Ivy,Sam_the_ham,Lucía,Viktor,peach.y,Dante,小猪佩奇迷,Amara,Finn,Kaia,Jin,wafflz,Nico,Dilan,Rosa,TurboSnail,Emre,Lina,ghostpepper,Mateo,Suki,Bao,Olga,cactusjack_,Theo,Yara,Kim진,Pablo,sunnyside,Ines,Duc,Marta,koala.kev,Anders,Noor,ミカン,Gus,Elif,Paolo,DJ Bun,Tara'.split(',');
+const TALK = { show: ['👀', 'wait what', '看仔细了', 'lol', 'ez', '???', 'that one is sus', 'ㅋㅋㅋ', '哈哈哈', 'ojo 👁️', 'なにこれw', 'omg'], choose: ['trust me', '跟我走!', 'nooo', 'vamos', '别信他', '100% sure', '大丈夫?', 'uhh'], dead: ['NOOOO', '💀💀', '我瞎了', 'jajaja', 'RIP me', '草', '억울해', 'I KNEW IT', 'rigged 😭', 'mds'], win: ['EZ 😎', 'LETS GOO', '眼神好!', 'gg', 'やった', '👑👑👑'] };
+
+export class MockLive extends LiveSource {
+  constructor(seed) { super(); this.r = new Rng(seed ^ 0x5bd1e995); this.v = []; this.target = 0; this.q = []; this.t = 0; this.n = 0; }
+  setViewers(n) { this.target = n; }
+  add() { const i = this.n++, base = NAMES[i % NAMES.length]; const v = { uniqueId: 'mock_' + i, nickname: i < NAMES.length ? base : base + ((i / NAMES.length) | 0), skill: this.r.f(0.25, 0.95), slow: this.r.f(0, 1) }; this.v.push(v); return v; }
+  say(v, comment, at = 0) { this.q.push({ at: this.t + at, v, comment }); }
+  chatter(kind, n, span) { for (let i = 0; i < n; i++) if (this.v.length) this.say(this.r.pick(this.v), this.r.pick(TALK[kind]), this.r.f(0, span)); }
+  /** 导演在每次换拍时通知；模拟观众据此“看题”并发弹幕 */
+  phase(p, d) {
+    const r = this.r;
+    if (p === 'show') this.chatter('show', 5, d.dur); if (p === 'reveal') { this.chatter('dead', 6, 3); this.chatter('win', 3, 3); }
+    if (p !== 'choose') return; this.chatter('choose', 4, 7);
+    const { quiz, round, dur } = d, base = [0, 0.7, 0.62, 0.56, 0.52][round], cold = [0, 1, 2, 3].filter(i => i !== quiz.correct && i !== quiz.trap);
+    // 每题“难度手感”抖动：偶尔几乎全军覆没，制造独狼时刻
+    const mood = r.chance(0.09) ? -0.42 : r.f(-0.14, 0.16), letters = ['ABCD', 'abcd', '1234'];
+    for (const v of this.v) {
+      if (r.chance(0.04)) continue; const pick = () => { const x = r.next(), p = Math.min(0.95, Math.max(0.03, base + mood + (v.skill - 0.6) * 0.6)); return x < p ? quiz.correct : x < p + (1 - p) * 0.72 ? quiz.trap : r.pick(cold); };
+      const fmt = i => { const s = letters[v.uniqueId.length % 3 === 0 ? 2 : v.skill > 0.6 ? 0 : 1][i]; return r.chance(0.12) ? s.repeat(3) : s; }, a = pick(), t0 = 0.25 + r.next() ** 1.5 * (dur - 3.2);
+      this.say(v, fmt(a), t0); if (r.chance(0.16)) { let b = r.chance(0.5) ? pick() : r.i(0, 3); if (b === a) b = (a + 1 + r.i(0, 2)) % 4; this.say(v, fmt(b), dur - r.f(0.9, 3)); }
+    }
+  }
+  update(dt) {
+    this.t += dt; if (this.v.length < this.target && this.r.chance(Math.min(1, dt * 30))) { for (let k = 0; k < 2 && this.v.length < this.target; k++) this.emit('member', this.add()); } if (this.v.length > this.target) this.emit('leave', this.v.pop());
+    const due = this.q.filter(m => m.at <= this.t); if (due.length) { this.q = this.q.filter(m => m.at > this.t); due.sort((a, b) => a.at - b.at).forEach(m => this.emit('chat', { uniqueId: m.v.uniqueId, nickname: m.v.nickname, comment: m.comment })); }
+  }
+}

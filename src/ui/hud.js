@@ -1,0 +1,49 @@
+import { rowsOf } from '../vox/items.js';
+import { TINT, TEAM, LETTERS } from '../vox/palette.js';
+import { platPos, PLAT } from '../world/arena.js';
+
+const PAL = { k: '#33284d', w: '#ffffff', l: '#e6e9f5', s: '#aab4ca', d: '#6a748f', n: '#9b6237', m: '#6f4226', t: '#e3b072', g: '#4bb648', h: '#2c8443', y: '#ffcf3a', o: '#ff9b2f', r: '#ee4540', b: '#4a8cf7', p: '#ff8fbc', c: '#7fe3ee', e: '#f6ead0' };
+const hex = n => '#' + n.toString(16).padStart(6, '0');
+/** 把同一套像素图画成 2D 图标，HUD 与 3D 资产同源 */
+export function iconURL(name, color = 'red') {
+  const rows = rowsOf(name), W = Math.max(...rows.map(r => r.length)), c = document.createElement('canvas'); c.width = W; c.height = rows.length; const g = c.getContext('2d'), t = TINT[color];
+  rows.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === '.') return; g.fillStyle = PAL[ch] || hex(t[+ch - 1]); g.fillRect(x, y, 1, 1); })); return c.toDataURL();
+}
+const el = (cls, parent, tag = 'div') => { const e = document.createElement(tag); e.className = cls; parent?.append(e); return e; };
+const img = (n, c, p) => { const i = el('ico', p, 'img'); i.src = iconURL(n, c); i.alt = ''; return i; };
+
+export class Hud {
+  constructor(root, view) {
+    this.root = root; this.view = view; const mid = el('mid', root);
+    this.pips = el('pips', mid); this.pip = [0, 1, 2, 3].map(i => { const d = el('pip', this.pips); if (i === 3) d.classList.add('boss'); return d; });
+    this.timer = el('timer', mid); this.num = el('num', this.timer); this.bar = el('bar', this.timer); this.cells = Array.from({ length: 12 }, () => el('cell', this.bar));
+    this.pop = el('pop', mid); const a = el('stat', this.pop), g = el('stat ghosts', this.pop); img('heart', 'red', a); this.alive = el('', a, 'span'); img('ghost', 'cyan', g); this.ghosts = el('', g, 'span');
+    this.cnt = LETTERS.map((_, i) => { const d = el('cnt', root); d.style.setProperty('--c', hex(TEAM[i])); return d; });
+    this.tags = Array.from({ length: 12 }, () => { const d = el('tag', root); d.hidden = true; return d; });
+    this.big = el('big', root); this.toast = el('toast', root); this.feedEl = el('feed', root); this.pod = el('podium', root); this.title = el('title', root); this.title.innerHTML = '<b>VOXEL</b><b>WATCH!</b>'; this.o = [0, 0];
+  }
+  phase(p, d) {
+    this.root.dataset.phase = p; this.pip.forEach((e, i) => { e.classList.toggle('on', i < d.round); e.classList.toggle('now', i === d.round - 1); });
+    if (p === 'reveal') return; this.toast.replaceChildren(); this.toast.className = 'toast'; this.root.classList.remove('toasting'); if (p !== 'judge') this.big.textContent = '';
+    if (p === 'podium') { this.pod.replaceChildren(...[1, 0, 2].filter(i => d.champs[i]).map(i => { const e = el('champ c' + i), n = el('', e, 'span'); n.textContent = d.champs[i].name; const w = el('', e, 'small'); w.textContent = '★'.repeat(Math.min(5, d.champs[i].wins || 0)) || d.champs[i].gameScore || ''; return e; })); } else this.pod.replaceChildren();
+  }
+  count(n) { if (n > 0 && n <= 3) this.flash(String(n)); }
+  flash(t, cls = '') { this.big.textContent = t; this.big.className = 'big'; void this.big.offsetWidth; this.big.className = 'big go ' + cls; }
+  result(dead, win, rev) {
+    this.toast.replaceChildren(); const add = (n, c, t) => { const s = el('res', this.toast); img(n, c, s); el('', s, 'b').textContent = t; }; if (dead) add('cross', 'red', dead); add('heart', 'red', win); if (rev) add('ghost', 'cyan', '+' + rev); this.toast.className = 'toast go'; this.root.classList.add('toasting');
+  }
+  lone(ps) { this.flash(ps.length === 1 ? 'SOLO!' : 'LAST ' + ps.length, 'gold'); }
+  feed(m, c) {
+    const e = el('msg' + (m.you ? ' you' : '')); const av = el('av', e); av.style.background = `hsl(${[...m.uniqueId].reduce((a, x) => a * 31 + x.charCodeAt(0) | 0, 7) >>> 0 % 360} 65% 60%)`; const b = el('body', e), n = el('', b, 'i'); n.textContent = m.nickname; const s = el('', b, 'span'); s.textContent = m.comment; if (c >= 0) { s.className = 'vote'; s.style.setProperty('--c', hex(TEAM[c])); }
+    this.feedEl.append(e); while (this.feedEl.children.length > 7) this.feedEl.firstChild.remove();
+  }
+  update(t, dir, players) {
+    const { alive, ghost, c } = players.counts(), set = (e, v) => { if (e.textContent !== v) e.textContent = v; }; set(this.alive, '' + alive); set(this.ghosts, '' + ghost);
+    const ch = dir.phase === 'choose', left = ch ? Math.max(0, 9 - dir.pt) : 0; set(this.num, ch ? '' + Math.ceil(left) : ''); this.timer.classList.toggle('hot', ch && left <= 3); const n = Math.ceil(left / 9 * 12); this.cells.forEach((e, i) => e.classList.toggle('on', i < n));
+    const W = this.view.w, H = this.view.h, o = this.o, at = (e, x, y) => { e.style.transform = `translate(${(x * W).toFixed(1)}px,${(y * H).toFixed(1)}px) translate(-50%,-50%)`; };
+    this.cnt.forEach((e, i) => { const p = platPos(i), v = dir.phase === 'choose' || dir.phase === 'judge' ? c[i] : 0, on = v > 0 && dir.arena.plats[i].alive && !(dir.boxMode && dir.phase === 'choose'); e.classList.toggle('on', on); if (!on) return; set(e, '' + v); this.view.project(p.x + (i % 2 ? -1 : 1) * 4.6, 0, p.z + PLAT.d / 2 + 0.2, o); at(e, o[0], o[1]); });
+    // 名牌：自己、戴皇冠的、刚发弹幕的
+    const L = []; if (dir.phase !== 'podium' && dir.phase !== 'intro') { for (const p of players.list) if (p.state !== 'dead' && (p.you || p.crown || p.pop > 0)) L.push(p); L.sort((a, b) => b.you - a.you || b.crown - a.crown || b.pop - a.pop); }
+    this.tags.forEach((e, i) => { const p = L[i]; e.hidden = !p; if (!p) return; set(e, p.name); e.classList.toggle('you', p.you); e.classList.toggle('king', !!p.crown); this.view.project(p.pos.x, (p.state === 'ghost' ? p.gy + 1.2 : 2.25 * (p.bs || 1) + (p.crown ? 0.8 : 0)) + 0.3, p.pos.z, o); at(e, Math.min(0.9, Math.max(0.1, o[0])), o[1]); });
+  }
+}

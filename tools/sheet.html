@@ -1,0 +1,19 @@
+<!doctype html><meta charset=utf8><body style="margin:0;background:#8fc6ea"><script type=module>
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { mesh } from '/src/vox/assets.js';
+import { itemVox, TINTABLE, HELD } from '/src/vox/items.js';
+import { CRE, SKINS, SLIME_HATS, MORPH_PARTS } from '/src/vox/creatures.js';
+import { COLORS } from '/src/vox/palette.js';
+const which = new URLSearchParams(location.search).get('w');
+const col = i => COLORS[(i*3)%8];
+let refs = which==='items' ? [...TINTABLE.map((n,i)=>`item:${n}:${col(i)}`), ...['sword','bone','fishbone','hammer','axe','drumstick','candle','bomb','cross','check','fist','swap','ball','scale','down','eye','chest','one'].map(n=>`item:${n}:red`)]
+ : [...Object.keys(CRE).map(n=>'cre:'+n), ...SKINS.map((n,i)=>`skin:${n}:${col(i)}`), ...SLIME_HATS.map((h,i)=>`slime:${col(i)}:${h}`), ...MORPH_PARTS.flatMap((p,i)=>[0,1,2].map(s=>`part:${p}:${s}:${col(i+s)}`))];
+const W=1500,H=1000,r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(W,H);document.body.append(r.domElement);r.toneMapping=THREE.NeutralToneMapping;r.setClearColor(0x8fc6ea);
+r.shadowMap.enabled=true;
+const s=new THREE.Scene();s.environment=new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(),.04).texture;
+const l=new THREE.DirectionalLight(0xfff0d8,2.6);l.position.set(-3,6,6);s.add(l,new THREE.HemisphereLight(0xcfe6ff,0x8877aa,1));
+const cols=11,n=Math.ceil(refs.length/cols);const c=new THREE.OrthographicCamera(-W/H*n*.68,W/H*n*.68,n*.68,-n*.68,.1,100);c.position.z=30;
+refs.forEach((q,i)=>{const m=mesh(q,1,{fit:'max'});const cre=/^(cre|skin|slime)/.test(q);m.position.set((i%cols-(cols-1)/2)*1.85,((n-1)/2-Math.floor(i/cols))*1.32-(cre?.5:0),0);m.rotation.set(cre?.35:.1,-.45,0);s.add(m)});
+r.render(s,c);document.title='ok';
+</script>
