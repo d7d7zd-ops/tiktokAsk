@@ -60,7 +60,7 @@ input[type=range]{width:100%;accent-color:#ffc53d;height:28px}.row{display:flex;
 .ledger ol{list-style:none;margin:10px 0 0;padding:0}.ledger li{display:flex;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}.ledger b{color:#1c1533;font:400 12px/24px var(--dg);width:24px;text-align:center;flex:none}
 #toggle{display:none;position:fixed;right:12px;bottom:12px;z-index:5;min-width:44px;background:#ffc53d;color:#1c1533}
 #boot{position:absolute;inset:0;display:grid;place-items:center;background:#241a40;font-size:calc(var(--u)*70);z-index:4;transition:opacity .5s}
-@media(max-width:760px){#toggle{display:block}#panel{position:fixed;left:0;right:0;bottom:0;width:auto;max-height:72dvh;z-index:4;border:0;transform:translateY(100%);transition:transform .25s;padding-bottom:70px}#panel.open{transform:none}}
+@media(max-width:760px){#toggle{display:block}#panel{position:fixed;left:0;right:0;bottom:0;width:auto;max-height:42dvh;z-index:4;border:0;transform:translateY(100%);transition:transform .25s;padding-bottom:70px}#panel.open{transform:none}}
 @media(prefers-reduced-motion:reduce){.hot .num{animation:none}}
 
 /* 数字用 Press Start 2P：4/8/9 在手机压缩画质下也不会混淆 */
