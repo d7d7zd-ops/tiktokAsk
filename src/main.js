@@ -30,11 +30,11 @@ G.dir.bind(G.live); G.live.setViewers(+(P.get('viewers') || 70)); const refreshP
 if (P.has('level')) G.dir.force = P.get('level');
 
 function layout() {
-  const el = $('app'), narrow = innerWidth <= 760, pw = narrow || document.body.classList.contains('clean') ? 0 : 330, w = innerWidth - pw, h = el.clientHeight || innerHeight, k = Math.min(w / 9, h / 16), W = Math.floor(k * 9), H = Math.floor(k * 16), f = $('frame');
+  const el = $('app'), narrow = innerWidth <= 760, pw = narrow || document.body.classList.contains('clean') ? 0 : 330, w = innerWidth - pw, open = narrow && $('panel').classList.contains('open'), h = (el.clientHeight || innerHeight) * (open ? 0.57 : 1), k = Math.min(w / 9, h / 16), W = Math.floor(k * 9), H = Math.floor(k * 16), f = $('frame'); f.style.alignSelf = open ? 'flex-start' : '';
   f.style.width = W + 'px'; f.style.height = H + 'px'; f.style.setProperty('--u', W / 1080 + 'px'); view.setSize(W, H);
 }
 addEventListener('resize', layout); layout();
-$('toggle').onclick = () => { audio.unlock(); $('panel').classList.toggle('open'); };
+$('toggle').onclick = () => { audio.unlock(); $('panel').classList.toggle('open'); layout(); };
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => audio.unlock(), { capture: true });
 
 /** 逻辑推进与渲染分离，便于快进/截图 */
