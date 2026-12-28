@@ -30,7 +30,7 @@ export class Players {
   }
   /** 观众发来台号 */
   choose(p, i, boxMode) {
-    p.choice = i; p.last = this.t; p.pop = 1; if (p.state === 'dead') return;
+    if (this.sealed.has(i)) { p.bump = 1; return; } p.choice = i; p.last = this.t; p.pop = 1; if (p.state === 'dead') return;
     if (boxMode && p.state === 'alive') { if (!p.box) p.box = 0.001; return; }
     this.go(p, i);
   }
@@ -40,32 +40,55 @@ export class Players {
       const bz = a => platPos(a).z * 0.95 + ((p.si % 5) - 2) * 0.42, sx = a => (a % 2 ? 1 : -1); if (from >= 0) p.path.push([sx(from) * 6.6, bz(from)], [sx(from) * 3.0, bz(from)]); if (i >= 0) p.path.push([sx(i) * 3.0, bz(i)], [sx(i) * 6.6, bz(i)]);
     } p.path.push(s);
   }
+  /** 当前应有体型：药丸 / 黄金巨人 / 王冠取最大 */
+  sizeOf(p) { return Math.max(p.solo ? 2 : p.crown ? 1.35 : 1, p.giantLeft > 0 ? p.giant : 1, p.goldLeft > 0 ? 2.7 : 1); }
+  /** 收到强化礼物时走到安全岛最前排，别埋在人堆里 */
+  toFront(p) { if (p.state === 'alive' && p.at < 0 && !p.box) { p.path = [[this.r.f(-1.6, 1.6), 8.6]]; } }
+  /** 巨人落地：把旁边的人震得跳起来 */
+  quake(p, r) { for (const q of this.list) if (q !== p && Math.hypot(q.pos.x - p.pos.x, q.pos.z - p.pos.z) < r) q.bump = Math.max(q.bump || 0, 1.1); }
+  /** 礼物复活：回到中央安全岛，重新做选择 */
+  reviveCenter(p, delay = 0) {
+    if (p.state === 'alive') return; const x = p.pos.x, z = p.pos.z; this.free(p); p.sk = undefined; p.state = 'alive'; p.gs = 0; p.choice = -1; p.box = 0; this.seat(p, -1); const s = this.slot(p); p.pos.set(s[0], 0, s[1]); p.path = []; p.spawn = 9; p.fx = { k: 'revive', t: -delay };
+    for (const b of skinBricks(p.skin, p.color)) this.debris.emit(lerp(s[0], x, 0.5) + b.x * 4, b.y + 1.5, lerp(s[1], z, 0.5) + b.z * 4, b.c, { s: 0.24, life: 0.45, g: 0, spin: 14, delay, v: [(s[0] - x) - b.x * 5, 0, (s[1] - z) - b.z * 5] });
+  }
   lockBoxes() { for (const p of this.list) if (p.box && p.state === 'alive') { if (p.choice < 0) { p.box = 0; continue; } this.seat(p, p.choice); const s = this.slot(p); p.path = []; p.fx = { k: 'fly', t: -this.r.f(0, 0.25), a: p.pos.clone(), b: new THREE.Vector3(s[0], 0, s[1]) }; } }
   counts() { const c = [0, 0, 0, 0]; let alive = 0, ghost = 0; for (const p of this.list) { if (p.state === 'alive') { alive++; if (p.at >= 0) c[p.at]++; } else ghost++; } return { c, alive, ghost }; }
   /** 平台处刑：gim 决定死法 */
   kill(i, gim, delay) {
-    let n = 0, slap = 0; for (const p of this.list) { if (p.state !== 'alive' || p.at !== i) continue; n++; this.free(p); p.sk = undefined; p.state = 'dead'; p.path = []; p.gs = 0; p.streak = 0; const c = platPos(i); p.fx = { k: gim, t: -delay - (gim === 'collapse' ? Math.hypot(p.pos.x - c.x, p.pos.z - c.z) * 0.045 : 0), plat: i, x0: p.pos.x, z0: p.pos.z, r: this.r.f(-1, 1), r2: this.r.f(-1, 1), slap: gim === 'spring' && (p.you || p.crown || slap < 7) ? slap++ : -1 }; if (p.crown) { p.crown = false; p.big = 1; this.debris.burst(p.pos.x, 2.5, p.pos.z, 0xffc933, 26, { speed: 7, s: 0.24, floor: 0, life: 2 }); } }
+    let n = 0, slap = 0; for (const p of this.list) { if (p.state !== 'alive' || p.at !== i) continue;
+      if (p.shield > 0) { p.shield--; const x = p.pos.x, z = p.pos.z; this.seat(p, this.safe); const s = this.slot(p); p.choice = this.safe; p.path = []; p.fx = { k: 'warp', t: -delay, x, z, s }; continue; }
+      n++; this.free(p); p.sk = undefined; p.state = 'dead'; p.path = []; p.gs = 0; p.streak = 0; const c = platPos(i); p.fx = { k: gim, t: -delay - (gim === 'collapse' ? Math.hypot(p.pos.x - c.x, p.pos.z - c.z) * 0.045 : 0), plat: i, x0: p.pos.x, z0: p.pos.z, r: this.r.f(-1, 1), r2: this.r.f(-1, 1), slap: gim === 'spring' && (p.you || p.crown || slap < 7) ? slap++ : -1 }; p.solo = false; if (p.crown) { p.crown = false; this.debris.burst(p.pos.x, 2.5, p.pos.z, 0xffc933, 26, { speed: 7, s: 0.24, floor: 0, life: 2 }); } }
     return n;
   }
   update(t, dt, boxMode) {
     this.t = t; const C = this.crowd, st = step(t, 14); C.begin();
     for (const p of this.list) {
-      p.spawn += dt; p.pop = Math.max(0, (p.pop || 0) - dt * 3); const e = { skin: p.skin, color: p.color, x: p.pos.x, y: 0, z: p.pos.z, ry: p.ry, rx: -0.26, s: 0, al: 0, ar: 0, leg: 0 }, B = (p.bs = damp(p.bs ?? 1, p.big, 6, dt)); e.s = 1.06 * B;
+      p.spawn += dt; p.pop = Math.max(0, (p.pop || 0) - dt * 3); const e = { skin: p.skin, color: p.color, x: p.pos.x, y: 0, z: p.pos.z, ry: p.ry, rx: -0.26, s: 0, al: 0, ar: 0, leg: 0 }, B = (p.bs = p.size = p.grow == null ? damp(p.size ?? 1, this.sizeOf(p), 7, dt) : p.size); e.s = 1.06 * B; if (p.goldLeft > 0) e.flash = -0.92; p.bump = Math.max(0, (p.bump || 0) - dt * 2.4); if (p.sparkle > t && Math.random() < dt * 14) this.sparks.emit(p.pos.x + this.r.f(-0.6, 0.6), 1.2 * B + this.r.f(0, 1), p.pos.z + 0.4, this.r.pick([0xffe28a, 0xffffff, 0xff8fbc]), { s: 0.15, life: 0.7, g: -3, v: [0, 1.6, 0] }); if (p.goldLeft > 0 && Math.random() < dt * 9) this.sparks.emit(p.pos.x + this.r.f(-1, 1), this.r.f(0.5, 4), p.pos.z + 0.8, 0xffe28a, { s: 0.16, life: 0.6, g: 1 });
       if (p.state === 'ghost') { this.ghost(p, t, dt); continue; } if (p.fx && this.runFx(p, e, t, dt)) continue;
       // 行走
       let moving = false; if (p.path.length) { let d = p.sp * dt * (p.box && boxMode ? 0.4 : 1); while (d > 0 && p.path.length) { const [x, z] = p.path[0], dx = x - p.pos.x, dz = z - p.pos.z, l = Math.hypot(dx, dz); if (l <= d) { p.pos.x = x; p.pos.z = z; p.path.shift(); d -= l; } else { p.pos.x += dx / l * d; p.pos.z += dz / l * d; p.want = Math.atan2(dx, dz); d = 0; } } moving = true; } else if (p.box && boxMode) { const a = t * 0.7 + p.ph * 3; p.path.push([Math.sin(a * 1.7) * 2.3, Math.cos(a) * 6.4]); }
       if (!moving) p.want = 0; let dr = ((p.want || 0) - p.ry + Math.PI * 3) % TAU - Math.PI; p.ry += dr * Math.min(1, dt * 14); e.x = p.pos.x; e.z = p.pos.z; e.ry = p.ry;
-      const f = st * 2.6 + p.ph; if (moving) { const h = Math.abs(Math.sin(f * 4.2)); e.y = h * 0.55; e.leg = Math.sin(f * 8.4) * 1.1; e.al = -Math.sin(f * 8.4) * 1.2; e.ar = Math.sin(f * 8.4) * 1.2; const q = 1 + (h - 0.5) * 0.24; e.sy = q; e.sx = 1 / Math.sqrt(q); }
+      const f = st * 2.6 + p.ph; if (moving) { const h = Math.abs(Math.sin(f * 4.2)); e.y = h * 0.55; if (B > 1.6) { if (h < 0.3 && p.ph0 > 0.3) this.quake(p, 1.6 * B); p.ph0 = h; } e.leg = Math.sin(f * 8.4) * 1.1; e.al = -Math.sin(f * 8.4) * 1.2; e.ar = Math.sin(f * 8.4) * 1.2; const q = 1 + (h - 0.5) * 0.24; e.sy = q; e.sx = 1 / Math.sqrt(q); }
       else { const h = Math.max(0, Math.sin(f * 1.7)); e.y = p.happy ? Math.abs(Math.sin(f * 3)) * 0.8 : h * 0.14; e.head = Math.sin(f * 0.7) * 0.4; e.al = e.ar = p.happy ? 2.6 + Math.sin(f * 7) * 0.3 : p.scared ? 1.9 : 0.12 + h * 0.2; if (p.scared) { e.x += Math.sin(t * 60 + p.ph) * 0.05; e.sy = 0.93; } }
+      if (this.dance && !moving) { const bt = st * 2.13 + (p.pos.x > 0 ? 0.5 : 0), k = bt % 1, sd = Math.floor(bt) & 1 ? 1 : -1; e.y = Math.sin(k * Math.PI) * 0.9; e.al = sd > 0 ? 2.8 : 0.5; e.ar = sd > 0 ? 0.5 : 2.8; e.leg = sd * 0.7; e.head = sd * 0.6; e.ry = Math.floor(bt) % 4 === 3 ? k * TAU : sd * 0.25; }
+      if (this.scatter && !moving) { e.al = e.ar = 2.7; const q = Math.hypot(e.x, e.z) || 1; e.x += Math.sin(t * 50 + p.ph) * 0.05; if (q < 3.4) { p.pos.x += p.pos.x / q * dt * 1.5; p.pos.z += p.pos.z / q * dt * 3; } }
+      if (p.bump > 0) e.y += Math.abs(Math.sin(p.bump * Math.PI)) * 1.3 * Math.min(1, p.bump + 0.3); if (p.loveT > t && Math.random() < dt * 2) this.sparks.emit(e.x, 2.2 * B, e.z, 0xff6fae, { s: 0.24, life: 0.8, g: 2, v: [0, 1.5, 0] });
       if (p.spawn < 0.55) e.y += 11 * (1 - outBounce(p.spawn / 0.55)); if (p.pop) { e.sy = (e.sy || 1) * (1 + p.pop * 0.25); }
       p.box = p.box ? Math.min(1, p.box + dt * 5) : 0; p.hy = e.y;
-      if (p.box) { const k = outBack(p.box); C.box.push({ ...e, s: e.s * k * 1.08, rz: Math.sin(f * 6) * 0.08 }); } else C.add({ ...e, crown: p.crown });
+      if (p.box) { const k = outBack(p.box); C.box.push({ ...e, s: e.s * k * 1.08, rz: Math.sin(f * 6) * 0.08 }); } else C.add({ ...e, crown: p.crown }); if (p.shield > 0) this.bubble(p, e, t);
     } C.end();
   }
+  bubble(p, e, t) { const u = t - (p.shieldT || 0); if (u < 0) return; const h = { color: 'cyan', x: e.x, y: 0.08, z: e.z, ry: t * 2, s: e.s * (1 + 0.12 * (p.shield - 1)) }; this.crowd.halo.push(h); if (u > 1.4) return; const k = (1 - seg(u, 1.15, 1.4)) * outBack(clamp(u / 0.35)) * (1 + Math.sin(t * 5 + p.ph) * 0.03); this.crowd.shield.push({ color: 'cyan', x: e.x, y: e.y, z: e.z, s: e.s * k * (0.92 + 0.08 * p.shield), ry: t * 1.5, flash: Math.max(0, 0.8 - u * 2) }); }
   runFx(p, e, t, dt) {
     const F = p.fx, c = F.plat !== undefined ? platPos(F.plat) : null; F.t += dt; const u = F.t, st = step(t, 15);
     if (F.k === 'fly') { const k = clamp(u / 0.75); p.pos.lerpVectors(F.a, F.b, k); e.x = p.pos.x; e.z = p.pos.z; e.y = arc(k) * 7; p.pos.y = 0; if (u >= 0.75) { p.fx = null; p.box = 0; p.boxed = false; this.debris.burst(p.pos.x, 0.8, p.pos.z, [0xc58a52, 0xb0763f, 0xe6cf9f], 9, { speed: 5, s: 0.32, floor: 0, life: 1.2, flat: 1 }); this.audio.play('pop'); return false; } this.crowd.box.push({ ...e, rx: k * TAU, y: e.y + 0.4 }); return true; }
-    if (F.k === 'revive') { const k = clamp(u / 0.9); e.y = 5 * (1 - outBounce(clamp((u - 0.35) / 0.55))); e.s *= outBack(clamp(k * 1.6)); e.ry = (1 - k) * 12; e.flash = 0.8 * (1 - k); if (k >= 1) { p.fx = null; } this.crowd.add({ ...e, al: 2.6, ar: 2.6 }); return true; }
+    if (F.k === 'warp') {
+      // 电池护盾：闪电抽成一条光，再在正确平台上落地
+      const [x, z] = F.s; if (u < 0) { e.x = F.x + Math.sin(t * 60) * 0.07; e.z = F.z; this.crowd.add({ ...e, al: 2.8, ar: 2.8, crown: p.crown }); this.bubble({ ...p, shield: 1 }, e, t); return true; }
+      if (!F.a) { F.a = 1; this.bolt?.(F.x, F.z); this.audio.play('zap'); this.view.shake = Math.max(this.view.shake, 0.4); } const k = u < 0.18 ? u / 0.18 : 1 - clamp((u - 0.3) / 0.25); if (u >= 0.18 && !F.b) { F.b = 1; p.pos.set(x, 0, z); this.bolt?.(x, z); } if (u > 0.18 && u < 0.3) return true;
+      e.x = u < 0.18 ? F.x : x; e.z = u < 0.18 ? F.z : z; e.sx = 1 - 0.85 * k; e.sy = 1 + 5 * k; e.flash = k; if (u > 0.55) { p.fx = null; p.bump = 1.2; } this.crowd.add(e); return true;
+    }
+    if (F.k === 'revive') { if (u < 0) return true; const k = clamp(u / 0.9); e.y = 5 * (1 - outBounce(clamp((u - 0.35) / 0.55))); e.s *= outBack(clamp(k * 1.6)); e.ry = (1 - k) * 12; e.flash = p.goldLeft > 0 ? -0.9 : 0.8 * (1 - k); if (k >= 1) { p.fx = null; } this.crowd.add({ ...e, al: 2.6, ar: 2.6 }); return true; }
     let done = false; e.al = 2.4 + Math.sin(st * 30 + F.r) * 0.6; e.ar = 2.4 - Math.sin(st * 27) * 0.6; e.leg = Math.sin(st * 32) * 0.9;
     if (F.k === 'collapse') { if (u < 0) { e.x += Math.sin(t * 60) * 0.06; } else { e.y = 1.4 * Math.sin(Math.min(u, 0.25) / 0.25 * Math.PI) * 0.6 - 17 * inQ(Math.max(0, u - 0.12)); e.x += F.r * 2.2 * u; e.z += F.r2 * 1.2 * u; e.rz = F.r * u * 5; e.rx += F.r2 * u * 4; done = u > 1.15; } }
     else if (F.k === 'hammer') { if (u < 0) { e.sy = 0.85; e.al = e.ar = 2.9; } else if (u < 0.75) { e.sy = 0.09 + 0.05 * Math.exp(-u * 12); e.sx = 1.7; e.sz = 1.5; e.rx = 0; e.y = 0.06; e.al = e.ar = e.leg = 0; } else { const w = u - 0.75; e.sy = 0.09; e.sx = 1.6; e.sz = 1.5; e.y = 9 * w - 14 * w * w + 0.3; e.x += (e.x - c.x + F.r * 5) * w * 1.6; e.z += (e.z - c.z + 3) * w * 1.6; e.ry = w * 22; e.rx = 0.5 * F.r; e.rz = 0.5 * F.r2; done = w > 1.1; } }
@@ -79,9 +102,9 @@ export class Players {
     if (done) { p.fx = null; p.state = 'ghost'; p.gs = 0; const at = F.plat; this.seat(p, at); p.pos.set(F.x0, F.k === 'collapse' ? -7 : F.k === 'mimic' ? 1.5 : 1, F.z0); if (F.k !== 'mimic' || this.r.chance(0.5)) for (const b of skinBricks(p.skin, p.color)) this.debris.emit(p.pos.x + b.x, p.pos.y + b.y, p.pos.z + b.z, b.c, { s: 0.26, life: 0.9, g: -5, v: [b.x * 7, 3 + b.y * 2, b.z * 7] }); p.path = [this.slot(p)]; p.gt = 0; p.gy = p.pos.y; return true; }
     this.crowd.add({ ...e, crown: false }); return true;
   }
-  ghost(p, t, dt) {
-    const s = this.slot(p); p.gt = (p.gt || 0) + dt; p.pos.x = damp(p.pos.x, s[0], 3.2, dt); p.pos.z = damp(p.pos.z, s[1], 3.2, dt); p.gy = damp(p.gy ?? 3, 2.4 + (p.si % 3) * 0.45, 2.6, dt); const b = step(t, 16), j = p.happy ? Math.abs(Math.sin(b * 8 + p.ph)) * 0.9 : 0; p.hy = p.gy - 0.6;
-    this.crowd.ghost.push({ color: p.color, x: p.pos.x + Math.sin(t * 1.2 + p.ph) * 0.2, y: p.gy + Math.sin(t * 2.2 + p.ph) * 0.22 + j - 0.6, z: p.pos.z, s: 0.92 * outBack(clamp(p.gt / 0.4)) * (1 + p.pop * 0.3), ry: Math.sin(t * 0.8 + p.ph) * 0.5, rx: -0.3, flash: p.gs > 0 ? 0.35 + 0.3 * Math.sin(t * 8) : 0 });
+  ghost(p, t, dt) { p.bump = Math.max(0, (p.bump || 0) - dt * 2.4); if (p.sparkle > t && Math.random() < dt * 12) this.sparks.emit(p.pos.x + this.r.f(-0.6, 0.6), (p.gy || 2) + 0.8, p.pos.z, 0xffe28a, { s: 0.15, life: 0.6, g: -3 });
+    const s = this.slot(p); p.gt = (p.gt || 0) + dt; p.pos.x = damp(p.pos.x, s[0], 3.2, dt); p.pos.z = damp(p.pos.z, s[1], 3.2, dt); p.gy = damp(p.gy ?? 3, 2.4 + (p.si % 3) * 0.45, 2.6, dt); const b = step(t, 16), j = p.happy || this.dance ? Math.abs(Math.sin(b * 6.7 + p.ph)) * 0.9 : p.bump; p.hy = p.gy - 0.6;
+    this.crowd.ghost.push({ color: p.color, x: p.pos.x + Math.sin(t * 1.2 + p.ph) * 0.2, y: p.gy + Math.sin(t * 2.2 + p.ph) * 0.22 + j - 0.6, z: p.pos.z, s: 0.92 * Math.min(1.8, p.size = this.sizeOf(p)) * outBack(clamp(p.gt / 0.4)) * (1 + p.pop * 0.3), ry: Math.sin(t * 0.8 + p.ph) * 0.5, rx: -0.3, flash: p.gs > 0 ? 0.35 + 0.3 * Math.sin(t * 8) : 0 });
     if (p.gs > 0 && Math.random() < dt * 5) this.sparks.emit(p.pos.x, p.gy + 0.3, p.pos.z, 0xffe28a, { s: 0.12, life: 0.7, g: -2, v: [0, 1.5, 0] });
   }
   revive(p) { this.free(p); p.sk = undefined; p.state = 'alive'; p.gs = 0; p.revived = true; this.seat(p, p.choice); const s = this.slot(p); p.pos.set(s[0], 0, s[1]); p.fx = { k: 'revive', t: 0 }; p.spawn = 9; for (const b of skinBricks(p.skin, p.color)) this.debris.emit(s[0] + b.x * 7, b.y + 1 + Math.abs(b.x) * 3, s[1] + b.z * 7, b.c, { s: 0.24, life: 0.42, g: 0, spin: 14, v: [-b.x * 15, -Math.abs(b.x) * 6, -b.z * 15] }); this.sparks.burst(s[0], 1.5, s[1], [0xffe28a, 0xffc933], 18, { speed: 5, s: 0.2, g: -4 }); }

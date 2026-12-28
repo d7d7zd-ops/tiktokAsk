@@ -9,6 +9,7 @@ import { Debris } from './world/debris.js';
 import { Crowd } from './world/crowd.js';
 import { Players } from './game/players.js';
 import { Director } from './game/director.js';
+import { Gifts } from './game/gifts.js';
 import { MockLive } from './game/live.js';
 import { Audio8 } from './core/audio.js';
 import { Hud } from './ui/hud.js';
@@ -23,10 +24,10 @@ const G = (window.__G = { seed, speed: 1, paused: false, qmode: 'auto', t: 0 });
 G.audio = new Audio8(); G.view = new View($('gl')); const { view, audio } = G;
 G.sea = new Sea(view.scene); G.debris = new Debris(view.scene, 3000); G.sparks = new Debris(view.scene, 1000, 1);
 G.arena = new Arena(view.scene, G.debris, G.sparks); G.crowd = new Crowd(view.scene, 200); G.theatre = new Theatre(view, audio);
-G.hud = new Hud($('hud'), view); G.players = new Players(seed, G.crowd, G.debris, G.sparks, view, audio); G.live = new MockLive(seed);
+G.hud = new Hud($('hud'), view); G.hud.clock = () => G.t; G.players = new Players(seed, G.crowd, G.debris, G.sparks, view, audio); G.live = new MockLive(seed);
 G.dir = new Director({ seed, theatre: G.theatre, arena: G.arena, players: G.players, audio, view, live: G.live, hud: G.hud, sea: G.sea, sparks: G.sparks, debris: G.debris });
 G.arena.on = (e, i) => { audio.play({ crumble: 'crumble', smash: 'smash', chomp: 'chomp', burp: 'burp', spring: 'spring' }[e]); view.shake = Math.max(view.shake, { smash: 0.7, crumble: 0.4, chomp: 0.5, spring: 0.4 }[e] || 0); void i; };
-G.dir.bind(G.live); G.live.setViewers(+(P.get('viewers') || 70)); const refreshPanel = buildPanel($('panel'), G);
+G.gifts = G.dir.gifts = new Gifts(G); G.players.sealed = new Set(); G.players.bolt = (x, z) => G.gifts.boltAt(x, z); G.dir.bind(G.live); G.live.setViewers(+(P.get('viewers') || 70)); const refreshPanel = buildPanel($('panel'), G);
 if (P.has('level')) G.dir.force = P.get('level');
 
 function layout() {
@@ -39,7 +40,7 @@ for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => audio.unlo
 
 /** 逻辑推进与渲染分离，便于快进/截图 */
 G.tick = dt => {
-  G.t += dt; const t = G.t; G.live.update(dt); G.dir.update(t, dt); view.update(t, dt); G.theatre.update(t, dt); G.arena.update(t, dt); G.players.update(t, dt, G.dir.boxMode && G.dir.phase === 'choose'); G.debris.update(dt); G.sparks.update(dt);
+  G.t += dt; const t = G.t; G.live.update(dt); G.dir.update(t, dt); G.gifts.update(dt); view.update(t, dt); G.theatre.update(t, dt); G.arena.update(t, dt); G.players.update(t, dt, G.dir.boxMode && G.dir.phase === 'choose'); G.debris.update(dt); G.sparks.update(dt);
 };
 G.draw = () => { G.sea.update(G.t, 1 / 60); G.hud.update(G.t, G.dir, G.players); refreshPanel(); view.render(); };
 G.run = s => { for (let i = 0; i < s * 30; i++) G.tick(1 / 30); };

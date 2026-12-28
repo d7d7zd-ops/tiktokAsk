@@ -66,10 +66,17 @@ const I = {
   down: `....rrr....|....rrr....|....rrr....|....rrr....|....rrr....|rrrrrrrrrrr|.rrrrrrrrr.|..rrrrrrr..|...rrrrr...|....rrr....|.....r.....`,
   eye: `...........|...kkkkk...|.kkwwwwwkk.|kwwwbbbwwwk|kwwbkkkbwwk|kwwbkwkbwwk|kwwwbbbwwwk|.kkwwwwwkk.|...kkkkk...`,
   chest: `.nnnnnnnnn.|nntttttttnn|nttttttttt n|yyyyykyyyyy|nntttktttnn|nttttttttt n|nttttttttt n|nttttttttt n|mmmmmmmmmmm`,
+  gwand: `.....y.....|....yyy....|.yyyywyyyy.|..yywwwyy..|...yywyy...|..yyyyyyy..|..yy.1.yy..|.....1.....|.....w.....|.....1.....|.....w.....|.....1.....`,
+  gpill: `...........|.......111.|......13311|.....133111|....1311112|...w111112.|..wwww112..|.wwwwww2...|.wwwwwl....|.wwwwl.....|..lll......`,
+  gmirror: `...yyyyy...|..yccccwy..|.ycccwwccy.|.yccwwcccy.|.ycwwccccy.|.ycwcccccy.|..yccccyy..|...yyyyy...|....111....|....131....|....111....|....121....|.....2.....`,
+  gbattery: `....sss....|..ddddddd..|..ds111sd..|..d11y11d..|..d1yy11d..|..dyyyy1d..|..d1yyyyd..|..d11yy1d..|..d11y11d..|..d11111d..|..ddddddd..`,
+  gheart: `.y...y...y.|..111.111..|y1331111112|.1311w11112|113www11112|11wwwww1112|.11www1112y|..11w1112..|y..11112...|....112..y.|..y..2.....`,
+  gmic: `.......kkk.|......kslsk|.....kslslk|.....kslsk.|.....1kkk..|....131....|...131.....|..131......|.131.......|131........|11.........`,
+  gcrate: `...rrwrr...|.rrrwwwrrr.|rrrwwwwwrrr|r..w...w..r|.d..d.d..d.|..d.....d..|.yyyyyyyyy.|.y11www11y.|.y1111w11y.|.y111w111y.|.y1111111y.|.y111w111y.|.yyyyyyyyy.`,
   beaker: `llllllll...|.l.....l...|.lk....l...|.l.....l...|.lkk...l...|.l11111l...|.lk1111l...|.l11111l...|.lkk111l...|.l11111l...|.lllllll...`,
   one: `....yyy....|...yyyy....|..yyyyy....|....yyy....|....yyy....|....yyy....|....yyy....|....yyy....|..yyyyyyy..|..ooooooo..`,
 };
-const FIXED = new Set(['sword', 'bone', 'fishbone', 'hammer', 'axe', 'drumstick', 'candle', 'bomb', 'cross', 'check', 'fist', 'swap', 'ball', 'scale', 'down', 'eye', 'chest', 'one', 'beaker', 'bombc']);
+const FIXED = new Set(['sword', 'bone', 'fishbone', 'hammer', 'axe', 'drumstick', 'candle', 'bomb', 'cross', 'check', 'fist', 'swap', 'ball', 'scale', 'down', 'eye', 'chest', 'one', 'beaker', 'bombc', 'gwand', 'gpill', 'gmirror', 'gbattery', 'gheart', 'gmic', 'gcrate']);
 export const TINTABLE = Object.keys(I).filter(k => !FIXED.has(k));
 export const FRUITS = ['apple', 'pear', 'strawberry', 'melon', 'carrot', 'mushroom', 'grape', 'cake', 'donut'];
 export const HELD = ['sword', 'bone', 'fishbone', 'hammer', 'axe', 'drumstick', 'candle', 'mug', 'potion', 'book', 'key', 'flag', 'umbrella', 'flower', 'shield', 'duck', 'balloon', 'lollipop', 'bell', 'fish', 'carrot', 'icecream', 'moon', 'cactus'];

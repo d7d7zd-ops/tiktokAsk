@@ -1,4 +1,6 @@
 import { META } from '../levels/gen.js';
+import { GIFTS } from '../game/gifts.js';
+import { iconURL } from './hud.js';
 import { LETTERS, TEAM } from '../vox/palette.js';
 /** 主播控制台（不进直播画面） */
 export function buildPanel(root, G) {
@@ -8,6 +10,7 @@ export function buildPanel(root, G) {
     <div class="abcd">${LETTERS.map((l, i) => `<button type="button" data-say="${l}" style="--c:#${TEAM[i].toString(16)}">${l}</button>`).join('')}</div>
     <form id="chatform"><label class="sr" for="chatin">弹幕内容</label><input id="chatin" maxlength="40" autocomplete="off" placeholder="输入 A / B / C / D 或 1–4"><button>发送</button></form>
     <p class="hint">你的小人头顶有白色名牌。键盘 A B C D 也可以。</p></section>
+  <section><h2>送礼物</h2><div id="gl2">${Object.entries(GIFTS).map(([k, g]) => `<button type="button" data-gift="${k}"><img class="ico" alt="" src="${iconURL(g.icon, g.color)}"><span><b>${g.name}</b><small>${g.tip}</small></span><span>${g.cost} 钻</span></button>`).join('')}</div><div class="btns"><button type="button" id="mg">观众随机送礼：开</button></div></section>
   <section><h2>模拟直播间</h2>
     <label class="row" for="vw"><span>观众人数</span><output id="vwo">70</output></label><input type="range" id="vw" min="10" max="180" step="5" value="70">
     <label class="row" for="lv"><span>下一题指定关卡</span></label><select id="lv"><option value="">随机（按难度曲线）</option>${Object.entries(META).map(([k, [n, r]]) => `<option value="${k}">第${r}关池 · ${n}</option>`).join('')}</select>
@@ -16,6 +19,7 @@ export function buildPanel(root, G) {
   <section class="ledger"><h2>本场答案账本</h2><p class="hint" id="lgh"></p><ol id="lg"></ol></section>`;
   const $ = s => root.querySelector(s), say = t => G.live.emit('chat', { uniqueId: 'you', nickname: '你', comment: t, you: true });
   root.querySelectorAll('[data-say]').forEach(b => (b.onclick = () => say(b.dataset.say)));
+  root.querySelectorAll('[data-gift]').forEach(b => (b.onclick = () => G.live.emit('gift', { uniqueId: 'you', nickname: '你', gift: b.dataset.gift, repeatCount: 1, you: true }))); $('#mg').onclick = e => { G.live.gifting = !G.live.gifting; e.target.textContent = '观众随机送礼：' + (G.live.gifting ? '开' : '关'); };
   $('#chatform').onsubmit = e => { e.preventDefault(); const v = $('#chatin').value.trim(); if (v) say(v); $('#chatin').value = ''; };
   $('#vw').oninput = e => { $('#vwo').textContent = e.target.value; G.live.setViewers(+e.target.value); }; $('#lv').onchange = e => { G.dir.force = e.target.value || null; };
   $('#skip').onclick = () => G.skip(); $('#pause').onclick = e => { G.paused = !G.paused; e.target.textContent = G.paused ? '继续' : '暂停'; }; $('#speed').onclick = e => { G.speed = G.speed === 1 ? 2 : G.speed === 2 ? 0.5 : 1; e.target.textContent = `速度 ${G.speed}×`; };

@@ -75,7 +75,11 @@ export class Crowd {
     gm.userData.u.uAdd.value.setRGB(0.1, 0.22, 0.34);
     this.ghost = new Batch(scene, geoCached('ghostW', ghostGeo), gm, cap, null, false);
     this.ghost.mesh.renderOrder = 5;
-    this.all = [...Object.values(this.b), this.box, this.crown, this.ghost];
+    const sm = makeVox({ crowd: true, transparent: true, opacity: 0.2, depthWrite: false, roughness: 0.1 }); sm.userData.u.uAdd.value.setRGB(0.02, 0.16, 0.24);
+    this.shield = new Batch(scene, geoCached('shieldW', () => { const v = new Vox(); v.ball(-0.5, 7.5, -0.5, 8.2, 9.2, 8.2, 0x7fefff); for (const q of [...v.m.values()]) if (v.has(q.x + 1, q.y, q.z) && v.has(q.x - 1, q.y, q.z) && v.has(q.x, q.y + 1, q.z) && v.has(q.x, q.y - 1, q.z) && v.has(q.x, q.y, q.z + 1) && v.has(q.x, q.y, q.z - 1)) q.in = 1; return v.geo({ s: S, anchor: [0, 0, 0], ao: 0 }); }), sm, cap, null, false); this.shield.mesh.renderOrder = 6;
+    // 护盾常驻态只留脚下光环，避免几十个泡泡糊成一片
+    this.halo = new Batch(scene, geoCached('haloW', () => { const v = new Vox(); for (let x = -9; x < 9; x++) for (let z = -9; z < 9; z++) { const d = Math.hypot(x + 0.5, z + 0.5); if (d < 8.6 && d > 6.6) v.set(x, 0, z, (Math.floor((Math.atan2(z + 0.5, x + 0.5) / Math.PI + 1) * 4) & 1) ? 0x35d6f5 : 0xd9fbff, { g: 0.5 }); } return v.geo({ s: S, anchor: [0, 0, 0], ao: 0 }); }), mat, cap, null, false);
+    this.all = [this.halo, this.shield, ...Object.values(this.b), this.box, this.crown, this.ghost];
   }
   begin() { for (const b of this.all) b.mesh.count = 0; }
   add(e) { this.b[e.skin].push(e); if (e.crown) this.addCrown(e); }

@@ -38,6 +38,13 @@ export class Audio8 {
       case 'count': T(N(67 + [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19][p % 12]), 0.11, { v: 0.14 }); break; case 'win': arp([72, 76, 79, 84], 0.06, 0.16, { v: 0.14 }); break; case 'tada': arp([67, 72, 76, 79], 0.05, 0.14, { v: 0.12 }); break;
       case 'tick': T(p ? 1250 : 900, 0.05, { v: 0.16 }); break; case 'heart': T(72, 0.13, { to: 45, type: 'sine', v: 0.9 }); T(62, 0.13, { to: 40, type: 'sine', v: 0.7, at: 0.17 }); break; case 'lock': T(220, 0.1, { v: 0.2 }); T(165, 0.18, { v: 0.2, at: 0.1 }); break;
       case 'bridge': for (let i = 0; i < 4; i++) W(0.05, { v: 0.16, f: 1800, to: 500, at: i * 0.07 }); T(130, 0.1, { to: 70, type: 'triangle', v: 0.3, at: 0.3 }); break; case 'holo': arp([60, 64, 67, 71, 76], 0.04, 0.12, { type: 'triangle', v: 0.16 }); break; case 'revive': arp([64, 68, 71, 76, 80, 83, 88], 0.05, 0.16, { v: 0.12 }); break;
+      case 'gift': arp([[76, 81], [72, 76, 81], [69, 76, 81, 85], [64, 71, 76, 80, 83], [60, 64, 67, 72, 76, 79, 84]][p], 0.05, 0.16, { v: 0.13 }); break;
+      case 'wand': arp([79 + (p % 12), 86 + (p % 12), 91 + (p % 12)], 0.04, 0.12, { type: 'triangle', v: 0.2 }); break; case 'firework': W(0.4, { v: 0.3, f: 2600, to: 200 }); arp([88, 95, 91, 98], 0.05, 0.08, { v: 0.06 }); break;
+      case 'grow': arp([60, 64, 67, 62, 66, 69, 64, 68, 71], 0.075, 0.1, { v: 0.16 }); break; case 'stomp': T(90, 0.35, { to: 28, type: 'triangle', v: 0.7 }); W(0.2, { v: 0.3, f: 700, to: 80 }); break;
+      case 'mirror': arp([84, 80, 77, 84, 88, 92], 0.09, 0.3, { type: 'sine', v: 0.18 }); break; case 'glass': for (let i = 0; i < 8; i++) T(1800 + Math.random() * 2600, 0.12, { type: 'triangle', v: 0.1, at: i * 0.03 }); W(0.3, { v: 0.35, f: 8000, to: 2500, type: 'highpass' }); break;
+      case 'zap': T(1400, 0.28, { to: 90, type: 'sawtooth', v: 0.22 }); W(0.25, { v: 0.35, f: 5000, to: 600 }); break; case 'love': W(0.6, { v: 0.45, f: 2200, to: 80 }); arp([60, 64, 67, 72, 76, 79, 84, 88], 0.05, 0.4, { type: 'triangle', v: 0.22 }); break;
+      case 'siren': for (let i = 0; i < 4; i++) { T(520, 0.2, { to: 780, v: 0.1, at: i * 0.42 }); T(780, 0.2, { to: 520, v: 0.1, at: i * 0.42 + 0.21 }); } W(2.2, { v: 0.2, f: 300, to: 900, type: 'bandpass' }); break; case 'knock': W(0.1, { v: 0.4, f: 900 + p * 400, to: 120 }); T(110 + p * 40, 0.16, { to: 55, type: 'triangle', v: 0.5 }); break;
+      case 'jackpot': W(0.5, { v: 0.45, f: 3000, to: 100 }); for (let i = 0; i < 18; i++) T(N(84 + [0, 4, 7, 12][i % 4]), 0.07, { v: 0.08, at: 0.12 + i * 0.07 }); break;
       case 'fanfare': arp([67, 67, 67, 72, 76, 72, 76, 79], 0.12, 0.24, { v: 0.16 }); arp([48, 48, 48, 52, 55, 52, 55, 60], 0.12, 0.24, { type: 'triangle', v: 0.3 }); break;
     }
   }
@@ -45,12 +52,12 @@ export class Audio8 {
   seq() {
     const c = this.ctx; if (!this.on || c.state !== 'running') { this.next = c.currentTime + 0.1; return; }
     while (this.next < c.currentTime + 0.15) {
-      const rush = this.bgm === 'rush', st = rush ? 0.115 : 0.155, i = this.i++, at = Math.max(0, this.next - c.currentTime), bar = (i >> 4) % 4; this.next += st; if (this.bgm === 'none') continue;
+      const party = this.bgm === 'party', rush = this.bgm === 'rush' || party, st = party ? 60 / 127.8 / 4 : rush ? 0.115 : 0.155, i = this.i++, at = Math.max(0, this.next - c.currentTime), bar = (i >> 4) % 4; this.next += st; if (this.bgm === 'none') continue;
       const root = [48, 45, 41, 43][bar], ch = [[0, 4, 7, 12], [0, 3, 7, 12], [0, 4, 7, 12], [0, 4, 7, 11]][bar], s = i & 15, o = { at, bus: this.mus };
       if (s % 4 === 0 || (rush && s % 2 === 0)) this.tone(N(root), st * 1.6, { ...o, type: 'triangle', v: 0.7 });
       if ([0, 3, 6, 8, 11, 14].includes(s)) this.tone(N(root + 24 + ch[(s * 5 + bar) % 4]), st * 1.3, { ...o, v: 0.2 });
       if (rush || s % 2 === 0) this.tone(N(root + 36 + ch[(s + bar * 3) % 4]), st * 0.7, { ...o, v: 0.09 });
-      if (s % 8 === 4) this.noise(0.09, { ...o, v: 0.35, f: 5000, to: 900 }); if (s % 8 === 0) this.tone(130, 0.11, { ...o, to: 45, type: 'sine', v: 0.9 }); if (s % 2) this.noise(0.025, { ...o, v: 0.12, f: 9000, to: 7000, type: 'highpass' });
+      if (s % 8 === 4) this.noise(0.09, { ...o, v: 0.35, f: 5000, to: 900 }); if (s % (party ? 4 : 8) === 0) this.tone(130, 0.11, { ...o, to: 45, type: 'sine', v: 0.9 }); if (s % 2) this.noise(0.025, { ...o, v: 0.12, f: 9000, to: 7000, type: 'highpass' });
     }
   }
 }

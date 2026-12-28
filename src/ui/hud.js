@@ -1,4 +1,5 @@
 import { rowsOf } from '../vox/items.js';
+import { GIFTS } from '../game/gifts.js';
 import { TINT, TEAM, LETTERS } from '../vox/palette.js';
 import { platPos, PLAT } from '../world/arena.js';
 
@@ -20,7 +21,7 @@ export class Hud {
     this.pop = el('pop', mid); const a = el('stat', this.pop), g = el('stat ghosts', this.pop); img('heart', 'red', a); this.alive = el('', a, 'span'); img('ghost', 'cyan', g); this.ghosts = el('', g, 'span');
     this.cnt = LETTERS.map((_, i) => { const d = el('cnt', root); d.style.setProperty('--c', hex(TEAM[i])); return d; });
     this.tags = Array.from({ length: 12 }, () => { const d = el('tag', root); d.hidden = true; return d; });
-    this.big = el('big', root); this.toast = el('toast', root); this.feedEl = el('feed', root); this.pod = el('podium', root); this.title = el('title', root); this.title.innerHTML = '<b>VOXEL</b><b>WATCH!</b>'; this.o = [0, 0];
+    this.big = el('big', root); this.toast = el('toast', root); this.feedEl = el('feed', root); this.pod = el('podium', root); this.title = el('title', root); this.title.innerHTML = '<b>VOXEL</b><b>WATCH!</b>'; this.clock = () => 0; this.gb = el('gifts', root); this.head = el('headline', root); this.qe = el('gqueue', root); this.o = [0, 0]; this.gl = [];
   }
   phase(p, d) {
     this.root.dataset.phase = p; this.pip.forEach((e, i) => { e.classList.toggle('on', i < d.round); e.classList.toggle('now', i === d.round - 1); });
@@ -33,17 +34,26 @@ export class Hud {
     this.toast.replaceChildren(); const add = (n, c, t) => { const s = el('res', this.toast); img(n, c, s); el('', s, 'b').textContent = t; }; if (dead) add('cross', 'red', dead); add('heart', 'red', win); if (rev) add('ghost', 'cyan', '+' + rev); this.toast.className = 'toast go'; this.root.classList.add('toasting');
   }
   lone(ps) { this.flash(ps.length === 1 ? 'SOLO!' : 'LAST ' + ps.length, 'gold'); }
+  /** 礼物横幅：同一人连击只刷新数字 */
+  gift(name, id, n) {
+    const g = GIFTS[id]; let b = this.gl.find(x => x.k === name + id); if (!b) { const e = el('gift t' + (g.cost >= 199 ? 3 : g.cost >= 19 ? 2 : 1), this.gb); img(g.icon, g.color, e); const w = el('', e); el('', w, 'i').textContent = name; el('', w, 'em').textContent = g.name; b = { k: name + id, e, x: el('', e, 'b') }; this.gl.push(b); while (this.gl.length > 3) this.gl.shift().e.remove(); }
+    b.x.textContent = '×' + n; b.x.className = ''; void b.x.offsetWidth; b.x.className = 'hit'; b.until = this.clock() + (g.cost >= 199 ? 6 : 3.6);
+  }
+  queue(q) { this.qe.replaceChildren(...q.slice(0, 5).map(x => { const i = img(GIFTS[x.id].icon, GIFTS[x.id].color, null); return i; })); }
+  headline(name, id) { this.head.replaceChildren(); this.head.className = 'headline'; if (!name) return; img(GIFTS[id].icon, GIFTS[id].color, this.head); el('', this.head, 'span').textContent = name; void this.head.offsetWidth; this.head.className = 'headline go'; }
+  heal(n) { this.flash('+' + n, 'love'); } burst() {}
   feed(m, c) {
     const e = el('msg' + (m.you ? ' you' : '')); const av = el('av', e); av.style.background = `hsl(${[...m.uniqueId].reduce((a, x) => a * 31 + x.charCodeAt(0) | 0, 7) >>> 0 % 360} 65% 60%)`; const b = el('body', e), n = el('', b, 'i'); n.textContent = m.nickname; const s = el('', b, 'span'); s.textContent = m.comment; if (c >= 0) { s.className = 'vote'; s.style.setProperty('--c', hex(TEAM[c])); }
     this.feedEl.append(e); while (this.feedEl.children.length > 7) this.feedEl.firstChild.remove();
   }
   update(t, dir, players) {
+    this.gl = this.gl.filter(b => t < b.until || (b.e.remove(), false));
     const { alive, ghost, c } = players.counts(), set = (e, v) => { if (e.textContent !== v) e.textContent = v; }; set(this.alive, '' + alive); set(this.ghosts, '' + ghost);
-    const ch = dir.phase === 'choose', left = ch ? Math.max(0, 9 - dir.pt) : 0; set(this.num, ch ? '' + Math.ceil(left) : ''); this.timer.classList.toggle('hot', ch && left <= 3); const n = Math.ceil(left / 9 * 12); this.cells.forEach((e, i) => e.classList.toggle('on', i < n));
+    const ch = dir.phase === 'choose', left = ch ? Math.max(0, dir.chooseDur - dir.pt) : 0; set(this.num, ch ? '' + Math.ceil(left) : ''); this.timer.classList.toggle('hot', ch && left <= 3); const n = Math.ceil(left / dir.chooseDur * 12); this.cells.forEach((e, i) => e.classList.toggle('on', i < n));
     const W = this.view.w, H = this.view.h, o = this.o, at = (e, x, y) => { e.style.transform = `translate(${(x * W).toFixed(1)}px,${(y * H).toFixed(1)}px) translate(-50%,-50%)`; };
     this.cnt.forEach((e, i) => { const p = platPos(i), v = dir.phase === 'choose' || dir.phase === 'judge' ? c[i] : 0, on = v > 0 && dir.arena.plats[i].alive && !(dir.boxMode && dir.phase === 'choose'); e.classList.toggle('on', on); if (!on) return; set(e, '' + v); this.view.project(p.x + (i % 2 ? -1 : 1) * 4.6, 0, p.z + PLAT.d / 2 + 0.2, o); at(e, o[0], o[1]); });
     // 名牌：自己、戴皇冠的、刚发弹幕的
-    const L = []; if (dir.phase !== 'podium' && dir.phase !== 'intro') { for (const p of players.list) if (p.state !== 'dead' && (p.you || p.crown || p.pop > 0)) L.push(p); L.sort((a, b) => b.you - a.you || b.crown - a.crown || b.pop - a.pop); }
-    this.tags.forEach((e, i) => { const p = L[i]; e.hidden = !p; if (!p) return; set(e, p.name); e.classList.toggle('you', p.you); e.classList.toggle('king', !!p.crown); this.view.project(p.pos.x, (p.state === 'ghost' ? p.gy + 1.2 : 2.25 * (p.bs || 1) + (p.crown ? 0.8 : 0)) + 0.3, p.pos.z, o); at(e, Math.min(0.9, Math.max(0.1, o[0])), o[1]); });
+    const L = []; if (dir.phase !== 'podium' && dir.phase !== 'intro') { for (const p of players.list) if (p.state !== 'dead' && (p.you || p.crown || p.pop > 0 || p.tagT > players.t)) L.push(p); L.sort((a, b) => b.you - a.you || b.crown - a.crown || b.pop - a.pop); }
+    this.tags.forEach((e, i) => { const p = L[i]; e.hidden = !p; if (!p) return; set(e, p.name); e.classList.toggle('you', p.you); e.classList.toggle('king', !!p.crown); this.view.project(p.pos.x, (p.state === 'ghost' ? p.gy + 1.2 : ((p.bs || 1) > 1.5 ? 3.1 : 2.25) * (p.bs || 1) + (p.crown ? 0.8 * (p.bs || 1) : 0)) + 0.3, p.pos.z - ((p.bs || 1) > 1.5 ? 0.6 * p.bs : 0), o); at(e, Math.min(0.9, Math.max(0.1, o[0])), o[1]); });
   }
 }

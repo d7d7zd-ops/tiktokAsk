@@ -68,3 +68,16 @@ input[type=range]{width:100%;accent-color:#ffc53d;height:28px}.row{display:flex;
 .num{font-size:calc(var(--u)*44)}.stat{font-size:calc(var(--u)*24);padding-block:calc(var(--u)*9)}.cnt{font-size:calc(var(--u)*29);padding:calc(var(--u)*8) calc(var(--u)*8) calc(var(--u)*5)}
 .big{font-size:calc(var(--u)*210)}.big.gold{font-size:calc(var(--u)*104)}.res{font-size:calc(var(--u)*34);padding-block:calc(var(--u)*10)}
 .toasting .mid{visibility:hidden}
+
+.gifts{right:calc(var(--u)*28);top:79%;display:flex;flex-direction:column;align-items:flex-end;gap:calc(var(--u)*10)}
+.gift{display:flex;align-items:center;gap:calc(var(--u)*14);width:max-content;background:#2a2140;color:#fff;border:calc(var(--u)*5) solid #fff;padding:calc(var(--u)*8) calc(var(--u)*16);animation:gin .35s steps(7) both}
+.gift .ico{height:calc(var(--u)*58)}.gift i,.gift em{display:block;font-style:normal;line-height:1.2;font-size:calc(var(--u)*28);max-width:calc(var(--u)*230);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gift em{color:#ffe28a;font-size:calc(var(--u)*24)}
+.gift b{font:400 calc(var(--u)*40)/1 var(--dg);color:#ffc53d}.gift b.hit{animation:hit .3s steps(5)}
+.gift.t2{border-color:#cfa4ff;background:#4a2d86}.gift.t3{border-color:#ffc53d;background:#a3204f}.gift.t3 .ico{height:calc(var(--u)*84)}.gift.t3 i{font-size:calc(var(--u)*36)}
+@keyframes gin{0%{transform:translateX(120%)}75%{transform:translateX(-5%)}100%{transform:none}}@keyframes hit{0%{transform:scale(2)}100%{transform:none}}
+.headline{left:0;right:0;top:45.2%;display:flex;justify-content:center;align-items:center;gap:calc(var(--u)*18);opacity:0;font-size:calc(var(--u)*64);font-weight:700;color:#ffc53d}
+.headline span{-webkit-text-stroke:calc(var(--u)*16) #2a2140;paint-order:stroke fill;max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.headline .ico{height:calc(var(--u)*92)}
+.headline.go{animation:toast .4s steps(6) both}[data-phase=special] .mid{visibility:hidden}
+.gqueue{left:calc(var(--u)*34);top:78.4%;display:flex;gap:calc(var(--u)*8)}.gqueue .ico{height:calc(var(--u)*48)}
+.big.love{font-size:calc(var(--u)*150);color:#ff8fbc;top:58%}.big.love.go{animation-duration:1.8s}
+#gl2{display:grid;gap:6px}#gl2 button{display:grid;grid-template-columns:30px 1fr auto;gap:10px;align-items:center;text-align:left;padding:8px 12px;font-weight:400}#gl2 img{height:28px;margin:auto}#gl2 b{font-weight:600;display:block;font-size:14px}#gl2 small{color:var(--mute);font-size:12px;line-height:1.4;display:block}#gl2 span+span{color:#ffc53d;font-size:13px}

@@ -97,6 +97,8 @@ export class Arena {
       const it = buildOption(opts[i], 4.6); it.position.y = 3.6; it.traverse(m => { m.castShadow = false; m.receiveShadow = false; }); p.item = it; p.holo.add(it);
     });
   }
+  /** 魔法镜：封掉一座平台 */
+  seal(i) { const p = this.plats[i]; p.sealed = true; if (p.item) p.holo.remove(p.item); p.item = mesh('item:cross:red', 3.4, { fit: 'max', mat: MAT.holo }); p.item.userData.base = 3.4; p.hv = 0; p.holo.add(p.item); }
   showHolo(on) { for (const p of this.plats) p.holoTo = on ? 1 : 0; }
   bridge(down) { this.raiseTo = down ? 0 : 1; }
   /** 启动处刑机关，返回小人命中所需的时间 */
@@ -128,7 +130,7 @@ export class Arena {
     for (const p of this.plats) {
       if (p.prop) { p.g.remove(p.prop); p.prop = null; }
       if (!p.alive) { p.alive = true; p.op = 0.0001; p.body.visible = p.rim.visible = p.pil.visible = true; }
-      p.gim = null; p.win = 0; p.warn = 0; p.g.rotation.set(0, 0, 0); p.body.position.y = 0;
+      p.gim = null; p.sealed = false; p.win = 0; p.warn = 0; p.g.rotation.set(0, 0, 0); p.body.position.y = 0;
     }
   }
   crumble(p, up = 5) {
@@ -145,7 +147,7 @@ export class Arena {
     for (const p of this.plats) {
       const h = (p.hv = damp(p.hv ?? 0, p.holoTo || 0, 9, dt)); p.holo.visible = h > 0.02;
       if (p.item) {
-        const e = outBack(clamp(h)); p.item.scale.setScalar(Math.max(0.001, e)); p.item.position.y = 2.2 * e + 1.5 + Math.sin(t * 2.1 + p.i) * 0.13;
+        const e = outBack(clamp(h)); p.item.scale.setScalar(Math.max(0.001, e) * (p.item.userData.base || 1)); p.item.position.y = 2.2 * e + 1.5 + Math.sin(t * 2.1 + p.i) * 0.13;
         p.item.rotation.y = p.item.userData.spin ? t * 1.3 : p.item.userData.sway ? Math.sin(t * 1.2) * 0.7 : Math.sin(t * 1.4 + p.i) * 0.14; p.item.rotation.x = -0.32;
       }
       p.beam.material.opacity = 0.17 * h; p.beam.scale.y = Math.max(0.01, h);
@@ -153,7 +155,7 @@ export class Arena {
       if (p.op > 0 && p.op < 1) { p.op = Math.min(1, p.op + dt * 1.25); const e = outElastic(p.op); p.g.position.y = -14 * (1 - outC(p.op)); p.g.scale.setScalar(0.4 + 0.6 * e); } else if (p.op >= 1) { p.op = 0; p.g.position.y = 0; p.g.scale.setScalar(1); }
       // 灯带：平时本色，处刑预警变红闪烁
       const u = p.rim.material.userData.u, w = p.warn && p.alive ? (Math.sin(t * 26 + p.i) > 0 ? 1 : 0.15) : 0;
-      p.rim.material.color.setRGB(1, 1, 1); u.uGlowK.value = p.win ? 1.2 + Math.sin(t * 9) * 0.5 : p.warn ? 0.3 : [0.7, 0.8, 0.28, 0.4][p.i]; u.uAdd.value.setRGB(1.5 * w, 0.05 * w, 0.08 * w);
+      p.rim.material.color.setScalar(p.sealed ? 0.25 : 1); u.uGlowK.value = p.win ? 1.2 + Math.sin(t * 9) * 0.5 : p.warn ? 0.3 : [0.7, 0.8, 0.28, 0.4][p.i]; if (this.party) u.uAdd.value.setHSL((Math.floor(t * 4.26) * 0.13 + p.i * 0.25) % 1, 1, 0.5).multiplyScalar(1.3 * Math.exp(-((t * 4.26) % 1) * 1.6)); else u.uAdd.value.setRGB(1.5 * w, 0.05 * w, 0.08 * w);
       p.body.position.x = p.rim.position.x = p.warn && p.alive ? (Math.floor(t * 30) % 2 ? 0.07 : -0.07) : 0;
       if (p.gim) this.runGim(p, dt);
     }

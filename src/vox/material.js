@@ -61,7 +61,8 @@ export function patchVox(mat, { bevel = 0.17, glow = 1.7, crowd = false } = {}) 
       .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
         #ifdef CROWD
           diffuseColor.rgb *= vTint;
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.), vFlash);
+          float vLum = dot(diffuseColor.rgb, vec3(.35,.5,.15));
+          diffuseColor.rgb = vFlash < 0. ? mix(diffuseColor.rgb, vec3(1.,.55,.05)*(vLum*.95+.08), -vFlash) : mix(diffuseColor.rgb, vec3(1.), vFlash);
         #endif
         vec2 vFw = fwidth(vVUv);
         float vFade = 1. - smoothstep(.12, .42, max(vFw.x, vFw.y));
