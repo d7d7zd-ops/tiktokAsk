@@ -13,6 +13,12 @@ npm test         # 出题去重压力测试
 - 按 `H` 隐藏控制台，或打开 `?clean`（隐藏控制台和模拟公屏）。
 - 其它参数：`?seed=123` 复现整场；`?viewers=120`；`?level=pinball` 指定第一题（id 见 `src/levels/gen.js` 的 `META`）。
 
+## 节奏、文字与点赞
+
+- 每题流程：读题 3 秒 → 表演（0.82 倍速）→ 抢答 14 秒 → 处刑 → 揭晓并解释。控制台可切换慢 / 标准 / 快，或用 `?pace=slow|normal|fast`。
+- 每题有一句中英双语提问，揭晓时换成一句解释，文案在 `src/levels/text.js`。`?lang=zh|en|both`。
+- 全员点赞集满进度条 → 抢答时倒计时暂停，题目从头再演一遍，之后至少还有 8 秒；每题最多一次，最多存 3 次。发 `live.emit('like', { uniqueId, nickname, likeCount })`，`likeCount` 传这一批新增的赞。
+
 ## 礼物
 
 | 礼物 | 钻石 | 效果 |

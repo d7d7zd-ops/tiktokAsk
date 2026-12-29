@@ -4,6 +4,7 @@ import { Rng } from '../core/rng.js';
  * 直播事件源接口。游戏只依赖 on('chat' | 'member')，字段沿用 TikTok 直播评论的常见形状：
  *   chat   { uniqueId, nickname, comment }
  *   gift   { uniqueId, nickname, gift: 'wand'.. 或 giftName: '仙女棒'.., repeatCount }  连击礼物请传“新增数量”
+ *   like   { uniqueId, nickname, likeCount }  likeCount 传这一批新增的赞，不是累计 totalLikeCount
  *   member { uniqueId, nickname }
  * 接真实接口时：新建一个同样 emit 这两个事件的类，在 main.js 里替换 MockLive 即可。
  */
@@ -22,7 +23,7 @@ const NAMES = 'Mika_07,luna.moon,小鱼干,Tomás,ayşe♡,NoobKing,Priya✨,ジ
 const TALK = { show: ['👀', 'wait what', '看仔细了', 'lol', 'ez', '???', 'that one is sus', 'ㅋㅋㅋ', '哈哈哈', 'ojo 👁️', 'なにこれw', 'omg'], choose: ['trust me', '跟我走!', 'nooo', 'vamos', '别信他', '100% sure', '大丈夫?', 'uhh'], dead: ['NOOOO', '💀💀', '我瞎了', 'jajaja', 'RIP me', '草', '억울해', 'I KNEW IT', 'rigged 😭', 'mds'], win: ['EZ 😎', 'LETS GOO', '眼神好!', 'gg', 'やった', '👑👑👑'] };
 
 export class MockLive extends LiveSource {
-  constructor(seed) { super(); this.r = new Rng(seed ^ 0x5bd1e995); this.v = []; this.target = 0; this.q = []; this.t = 0; this.n = 0; this.gifting = true; this.nextGift = 9; }
+  constructor(seed) { super(); this.r = new Rng(seed ^ 0x5bd1e995); this.v = []; this.target = 0; this.q = []; this.t = 0; this.n = 0; this.gifting = true; this.nextGift = 9; this.nextLike = 2; }
   setViewers(n) { this.target = n; }
   add() { const i = this.n++, base = NAMES[i % NAMES.length]; const v = { uniqueId: 'mock_' + i, nickname: i < NAMES.length ? base : base + ((i / NAMES.length) | 0), skill: this.r.f(0.25, 0.95), slow: this.r.f(0, 1) }; this.v.push(v); return v; }
   say(v, comment, at = 0) { this.q.push({ at: this.t + at, v, comment }); }
@@ -48,6 +49,7 @@ export class MockLive extends LiveSource {
   update(dt) {
     this.t += dt;
     if (this.gifting && this.v.length && this.t > this.nextGift) { const r = this.r, id = ['wand', 'mirror', 'battery', 'heart', 'airdrop'][r.weighted([64, 13, 11, 5, 3])], v = r.pick(this.v); this.nextGift = this.t + r.f(3, 9); this.emit('gift', { uniqueId: v.uniqueId, nickname: v.nickname, gift: id, repeatCount: id === 'wand' ? r.pick([1, 1, 3, 5, 10]) : 1 }); }
+    if (this.v.length && this.t > this.nextLike) { const r = this.r, v = r.pick(this.v); this.nextLike = this.t + r.f(0.5, 1.5) * 150 / this.v.length; this.emit('like', { uniqueId: v.uniqueId, nickname: v.nickname, likeCount: r.i(3, 15) }); }
     if (this.v.length < this.target && this.r.chance(Math.min(1, dt * 30))) { for (let k = 0; k < 2 && this.v.length < this.target; k++) this.emit('member', this.add()); } if (this.v.length > this.target) this.emit('leave', this.v.pop());
     const due = this.q.filter(m => m.at <= this.t); if (due.length) { this.q = this.q.filter(m => m.at > this.t); due.sort((a, b) => a.at - b.at).forEach(m => this.emit('chat', { uniqueId: m.v.uniqueId, nickname: m.v.nickname, comment: m.comment })); }
   }

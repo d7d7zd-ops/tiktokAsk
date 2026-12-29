@@ -1,4 +1,5 @@
 import { META } from '../levels/gen.js';
+import { PACE } from '../game/director.js';
 import { GIFTS } from '../game/gifts.js';
 import { iconURL } from './hud.js';
 import { LETTERS, TEAM } from '../vox/palette.js';
@@ -10,6 +11,9 @@ export function buildPanel(root, G) {
     <div class="abcd">${LETTERS.map((l, i) => `<button type="button" data-say="${l}" style="--c:#${TEAM[i].toString(16)}">${l}</button>`).join('')}</div>
     <form id="chatform"><label class="sr" for="chatin">弹幕内容</label><input id="chatin" maxlength="40" autocomplete="off" placeholder="输入 A / B / C / D 或 1–4"><button>发送</button></form>
     <p class="hint">你的小人头顶有白色名牌。键盘 A B C D 也可以。</p></section>
+  <section><h2>节奏与文字</h2><label class="row" for="pc"><span>游戏节奏</span></label><select id="pc">${Object.entries(PACE).map(([k, p]) => `<option value="${k}">${p.name}（抢答 ${p.choose} 秒）</option>`).join('')}</select>
+    <label class="row" for="lg2"><span>题目文字</span></label><select id="lg2"><option value="both">中文 + English</option><option value="zh">中文</option><option value="en">English</option></select>
+    <label class="row" for="lk"><span>点赞目标（满了重播题目）</span><output id="lko">600</output></label><input type="range" id="lk" min="100" max="5000" step="100" value="600"><div class="btns"><button type="button" id="lkb">点赞 ×50</button></div></section>
   <section><h2>送礼物</h2><div id="gl2">${Object.entries(GIFTS).map(([k, g]) => `<button type="button" data-gift="${k}"><img class="ico" alt="" src="${iconURL(g.icon, g.color)}"><span><b>${g.name}</b><small>${g.tip}</small></span><span>${g.cost} 钻</span></button>`).join('')}</div><div class="btns"><button type="button" id="mg">观众随机送礼：开</button></div></section>
   <section><h2>模拟直播间</h2>
     <label class="row" for="vw"><span>观众人数</span><output id="vwo">70</output></label><input type="range" id="vw" min="10" max="180" step="5" value="70">
@@ -20,6 +24,8 @@ export function buildPanel(root, G) {
   const $ = s => root.querySelector(s), say = t => G.live.emit('chat', { uniqueId: 'you', nickname: '你', comment: t, you: true });
   root.querySelectorAll('[data-say]').forEach(b => (b.onclick = () => say(b.dataset.say)));
   root.querySelectorAll('[data-gift]').forEach(b => (b.onclick = () => G.live.emit('gift', { uniqueId: 'you', nickname: '你', gift: b.dataset.gift, repeatCount: 1, you: true }))); $('#mg').onclick = e => { G.live.gifting = !G.live.gifting; e.target.textContent = '观众随机送礼：' + (G.live.gifting ? '开' : '关'); };
+  $('#pc').value = Object.keys(PACE).find(k => PACE[k] === G.dir.pace); $('#pc').onchange = e => { G.dir.pace = PACE[e.target.value]; }; $('#lg2').value = G.hud.lang; $('#lg2').onchange = e => G.hud.setLang(e.target.value);
+  $('#lk').oninput = e => { $('#lko').textContent = e.target.value; G.likes.goal = +e.target.value; }; $('#lkb').onclick = () => G.live.emit('like', { uniqueId: 'you', nickname: '你', likeCount: 50 });
   $('#chatform').onsubmit = e => { e.preventDefault(); const v = $('#chatin').value.trim(); if (v) say(v); $('#chatin').value = ''; };
   $('#vw').oninput = e => { $('#vwo').textContent = e.target.value; G.live.setViewers(+e.target.value); }; $('#lv').onchange = e => { G.dir.force = e.target.value || null; };
   $('#skip').onclick = () => G.skip(); $('#pause').onclick = e => { G.paused = !G.paused; e.target.textContent = G.paused ? '继续' : '暂停'; }; $('#speed').onclick = e => { G.speed = G.speed === 1 ? 2 : G.speed === 2 ? 0.5 : 1; e.target.textContent = `速度 ${G.speed}×`; };
@@ -27,7 +33,7 @@ export function buildPanel(root, G) {
   const Q = ['auto', 'high', 'mid', 'low'], QN = { auto: '自动', high: '高', mid: '中', low: '低' }; $('#ql').onclick = e => { G.qmode = Q[(Q.indexOf(G.qmode) + 1) % 4]; if (G.qmode !== 'auto') G.view.setQuality(G.qmode); e.target.textContent = '画质：' + QN[G.qmode]; };
   addEventListener('keydown', e => { if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key.toUpperCase(); if ('ABCD'.includes(k) && k.length === 1) say(k); else if (k === 'H') document.body.classList.toggle('clean'); else return; dispatchEvent(new Event('resize')); });
   let shown = -1; return () => {
-    const L = G.dir.log, done = G.dir.phase === 'show' || G.dir.phase === 'choose' ? L.length - 1 : L.length; if (done === shown) return; shown = done; $('#lgh').textContent = done > 0 ? `已出 ${done} 题，正确答案零重复` : '每题揭晓后记录在此'; const v = $('#lv'); if (!G.dir.force) v.value = '';
+    const L = G.dir.log, done = ['rule', 'show', 'choose', 'replay'].includes(G.dir.phase) ? L.length - 1 : L.length; if (done === shown) return; shown = done; $('#lgh').textContent = done > 0 ? `已出 ${done} 题，正确答案零重复` : '每题揭晓后记录在此'; const v = $('#lv'); if (!G.dir.force) v.value = '';
     $('#lg').replaceChildren(...L.slice(0, Math.max(0, done)).slice(-12).reverse().map(x => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'); b.textContent = LETTERS[x.letter]; b.style.background = '#' + TEAM[x.letter].toString(16); s.textContent = x.name; li.append(b, s); return li; }));
   };
 }

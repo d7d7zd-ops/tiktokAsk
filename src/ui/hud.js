@@ -20,12 +20,12 @@ export class Hud {
     this.timer = el('timer', mid); this.num = el('num', this.timer); this.bar = el('bar', this.timer); this.cells = Array.from({ length: 12 }, () => el('cell', this.bar));
     this.pop = el('pop', mid); const a = el('stat', this.pop), g = el('stat ghosts', this.pop); img('heart', 'red', a); this.alive = el('', a, 'span'); img('ghost', 'cyan', g); this.ghosts = el('', g, 'span');
     this.cnt = LETTERS.map((_, i) => { const d = el('cnt', root); d.style.setProperty('--c', hex(TEAM[i])); return d; });
-    this.tags = Array.from({ length: 12 }, () => { const d = el('tag', root); d.hidden = true; return d; });
-    this.big = el('big', root); this.toast = el('toast', root); this.feedEl = el('feed', root); this.pod = el('podium', root); this.title = el('title', root); this.title.innerHTML = '<b>VOXEL</b><b>WATCH!</b>'; this.clock = () => 0; this.gb = el('gifts', root); this.menu = el('menu', root); this.cell = Object.fromEntries(Object.entries(GIFTS).map(([k, g]) => { const c = el('slot', this.menu); img(g.icon, g.color, c); img(g.fx, 'red', c).classList.add('fx'); return [k, c]; })); this.head = el('headline', root); this.qe = el('gqueue', root); this.o = [0, 0]; this.gl = [];
+    this.tags = Array.from({ length: 12 }, () => { const d = el('tag', root); d.hidden = true; d.b = el('', d, 'b'); d.s = el('', d, 'span'); return d; });
+    this.big = el('big', root); this.toast = el('toast', root); this.feedEl = el('feed', root); this.pod = el('podium', root); this.title = el('title', root); this.title.innerHTML = '<b>VOXEL</b><b>WATCH!</b>'; this.clock = () => 0; this.qa = el('ask', root); this.qz = el('zh', this.qa, 'p'); this.qn = el('en', this.qa, 'p'); this.lb = el('likes', root); img('heart', 'red', this.lb); this.lf = el('fill', el('track', this.lb)); this.lt = el('lt', this.lf.parentNode); this.lt.innerHTML = '<span class="zh">点赞集满，再看一次题目</span> <span class="en">LIKE to replay</span>'; this.ls = el('ls', this.lb, 'b'); this.gb = el('gifts', root); this.menu = el('menu', root); this.cell = Object.fromEntries(Object.entries(GIFTS).map(([k, g]) => { const c = el('slot', this.menu); img(g.icon, g.color, c); img(g.fx, 'red', c).classList.add('fx'); return [k, c]; })); this.head = el('headline', root); this.qe = el('gqueue', root); this.o = [0, 0]; this.gl = [];
   }
   phase(p, d) {
     this.root.dataset.phase = p; this.pip.forEach((e, i) => { e.classList.toggle('on', i < d.round); e.classList.toggle('now', i === d.round - 1); });
-    if (p === 'reveal') return; this.toast.replaceChildren(); this.toast.className = 'toast'; this.root.classList.remove('toasting'); if (p !== 'judge') this.big.textContent = '';
+    if (p === 'reveal') return; this.toast.replaceChildren(); this.toast.className = 'toast'; this.root.classList.remove('toasting'); if (p !== 'judge' && p !== 'replay') this.big.textContent = '';
     if (p === 'podium') { this.pod.replaceChildren(...[1, 0, 2].filter(i => d.champs[i]).map(i => { const e = el('champ c' + i), n = el('', e, 'span'); n.textContent = d.champs[i].name; const w = el('', e, 'small'); w.textContent = '★'.repeat(Math.min(5, d.champs[i].wins || 0)) || d.champs[i].gameScore || ''; return e; })); } else this.pod.replaceChildren();
   }
   count(n) { if (n > 0 && n <= 3) this.flash(String(n)); }
@@ -34,6 +34,11 @@ export class Hud {
     this.toast.replaceChildren(); const add = (n, c, t) => { const s = el('res', this.toast); img(n, c, s); el('', s, 'b').textContent = t; }; if (dead) add('cross', 'red', dead); add('heart', 'red', win); if (rev) add('ghost', 'cyan', '+' + rev); this.toast.className = 'toast go'; this.root.classList.add('toasting');
   }
   lone(ps) { this.flash(ps.length === 1 ? 'SOLO!' : 'LAST ' + ps.length, 'gold'); }
+  /** 题目文字：读题时居中大字，演题和抢台时停在舞台上方；why=true 为揭晓解释 */
+  ask([zh, en], why = false, high = false) { this.qa.classList.toggle('high', high); this.qz.textContent = zh; this.qn.textContent = en; this.qa.classList.toggle('why', why); this.qa.classList.remove('in'); void this.qa.offsetWidth; this.qa.classList.add('in'); }
+  setLang(l) { this.lang = ['zh', 'en'].includes(l) ? l : 'both'; this.root.dataset.lang = this.lang; }
+  like() { const now = performance.now(); if (now - (this.lh || 0) < 120) return; this.lh = now; const h = el('lheart', this.lb); h.style.left = 4 + Math.random() * 90 + '%'; h.textContent = '♥'; h.onanimationend = () => h.remove(); if (this.lb.querySelectorAll('.lheart').length > 14) this.lb.querySelector('.lheart').remove(); }
+  likeFull() { this.lb.classList.remove('full'); void this.lb.offsetWidth; this.lb.classList.add('full'); }
   /** 礼物横幅：同一人连击只刷新数字 */
   gift(name, id, n) {
     const g = GIFTS[id], m = this.cell[id]; m.classList.remove('hit'); void m.offsetWidth; m.classList.add('hit'); let b = this.gl.find(x => x.k === name + id); if (!b) { const e = el('gift t' + (g.cost >= 199 ? 3 : g.cost >= 19 ? 2 : 1), this.gb); img(g.icon, g.color, e); const w = el('', e); el('', w, 'i').textContent = name; el('', w, 'em').textContent = g.name; b = { k: name + id, e, x: el('', e, 'b') }; this.gl.push(b); while (this.gl.length > 2) this.gl.shift().e.remove(); }
@@ -47,14 +52,14 @@ export class Hud {
     this.feedEl.append(e); while (this.feedEl.children.length > 7) this.feedEl.firstChild.remove();
   }
   update(t, dir, players) {
-    this.queue(dir.gifts.pending());
+    this.queue(dir.gifts.pending()); const lk = dir.likes, w = Math.floor(lk.n / lk.goal * 40) * 2.5; if (w !== this.lw) { this.lw = w; this.lf.style.width = w + '%'; } const st = lk.stock ? '×' + lk.stock : ''; if (this.ls.textContent !== st) this.ls.textContent = st;
     this.gl = this.gl.filter(b => t < b.until || (b.e.remove(), false));
     const { alive, ghost, c } = players.counts(), set = (e, v) => { if (e.textContent !== v) e.textContent = v; }; set(this.alive, '' + alive); set(this.ghosts, '' + ghost);
     const ch = dir.phase === 'choose', left = ch ? Math.max(0, dir.chooseDur - dir.pt) : 0; set(this.num, ch ? '' + Math.ceil(left) : ''); this.timer.classList.toggle('hot', ch && left <= 3); const n = Math.ceil(left / dir.chooseDur * 12); this.cells.forEach((e, i) => e.classList.toggle('on', i < n));
     const W = this.view.w, H = this.view.h, o = this.o, at = (e, x, y) => { e.style.transform = `translate(${(x * W).toFixed(1)}px,${(y * H).toFixed(1)}px) translate(-50%,-50%)`; };
-    this.cnt.forEach((e, i) => { const p = platPos(i), v = dir.phase === 'choose' || dir.phase === 'judge' ? c[i] : 0, on = v > 0 && dir.arena.plats[i].alive && !(dir.boxMode && dir.phase === 'choose'); e.classList.toggle('on', on); if (!on) return; set(e, '' + v); this.view.project(p.x + (i % 2 ? -1 : 1) * 4.6, 0, p.z + PLAT.d / 2 + 0.2, o); at(e, o[0], o[1]); });
+    this.cnt.forEach((e, i) => { const p = platPos(i), v = ['choose', 'replay', 'judge'].includes(dir.phase) ? c[i] : 0, on = v > 0 && dir.arena.plats[i].alive && !(dir.boxMode && dir.phase !== 'judge'); e.classList.toggle('on', on); if (!on) return; set(e, '' + v); this.view.project(p.x + (i % 2 ? -1 : 1) * 4.6, 0, p.z + PLAT.d / 2 + 0.2, o); at(e, o[0], o[1]); });
     // 名牌：自己、戴皇冠的、刚发弹幕的
     const L = []; if (dir.phase !== 'podium' && dir.phase !== 'intro') { for (const p of players.list) if (p.state !== 'dead' && (p.you || p.crown || p.pop > 0 || p.tagT > players.t)) L.push(p); L.sort((a, b) => b.you - a.you || b.crown - a.crown || b.pop - a.pop); }
-    this.tags.forEach((e, i) => { const p = L[i]; e.hidden = !p; if (!p) return; set(e, (p.shield > 0 ? '♥' + p.shield + ' ' : '') + (p.pass > 0 ? '✓' + p.pass + ' ' : '') + p.name); e.classList.toggle('you', p.you); e.classList.toggle('king', !!p.crown); this.view.project(p.pos.x, (p.state === 'ghost' ? p.gy + 1.2 : ((p.bs || 1) > 1.5 ? 3.1 : 2.25) * (p.bs || 1) + (p.crown ? 0.8 * (p.bs || 1) : 0) + (p.shield > 0 || p.pass > 0 ? p.bh || 0 : 0)) + 0.3, p.pos.z - ((p.bs || 1) > 1.5 ? 0.6 * p.bs : 0), o); at(e, Math.min(0.9, Math.max(0.1, o[0])), Math.max(0.505, o[1])); });
+    this.tags.forEach((e, i) => { const p = L[i]; e.hidden = !p; if (!p) return; set(e.b, (p.shield > 0 ? '♥' + p.shield + ' ' : '') + (p.pass > 0 ? '✓' + p.pass + ' ' : '')); set(e.s, p.name); e.classList.toggle('you', p.you); e.classList.toggle('king', !!p.crown); this.view.project(p.pos.x, (p.state === 'ghost' ? p.gy + 1.2 : ((p.bs || 1) > 1.5 ? 3.1 : 2.25) * (p.bs || 1) + (p.crown ? 0.8 * (p.bs || 1) : 0) + (p.shield > 0 || p.pass > 0 ? p.bh || 0 : 0)) + 0.3, p.pos.z - ((p.bs || 1) > 1.5 ? 0.6 * p.bs : 0), o); at(e, Math.min(0.9, Math.max(0.1, o[0])), Math.max(0.505, o[1])); });
   }
 }

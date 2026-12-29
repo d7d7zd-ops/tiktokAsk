@@ -4,6 +4,7 @@ import { Rng } from '../src/core/rng.js';
 import { QuizMaster } from '../src/game/ledger.js';
 import { TINTABLE, itemVox } from '../src/vox/items.js';
 import { TINT } from '../src/vox/palette.js';
+import { TEXT } from '../src/levels/text.js';
 import { GEN, META, optionId } from '../src/levels/gen.js';
 
 test('一场 10 小时直播（1400 关）答案零重复，字母均衡', () => {
@@ -29,4 +30,7 @@ test('题库容量：每个关卡都有足够多的不同答案，连播 5000 �
 });
 test('双拼色在每个图标上都看得出来', () => {
   for (const n of TINTABLE) { const c = [...itemVox(n, 'red', 'blue').m.values()].map(v => v.c), a = [...TINT.red], b = [...TINT.blue], x = c.filter(v => a.includes(v)).length, y = c.filter(v => b.includes(v)).length; assert.ok(Math.min(x, y) / (x + y) > 0.2, `${n} ${x}/${y}`); }
+});
+test('每个关卡都有中英文提问和解释，且不含答案数字以外的空洞占位', () => {
+  for (const id in GEN) { const r = new Rng(5); for (let i = 0; i < 60; i++) { const q = GEN[id](r); for (const k of ['ask', 'why']) { const t = TEXT[id][k](q); assert.equal(t.length, 2, id); for (const s of t) { assert.ok(s && !/undefined|NaN|null/.test(s), id + s); if (k === 'ask' && q.right.k === 'num') assert.ok(!/\d/.test(s), id + ' 提问泄露数字'); } assert.ok([...t[0]].length <= 24, t[0]); } } }
 });
