@@ -101,3 +101,6 @@ input[type=range]{width:100%;accent-color:#ffc53d;height:28px}.row{display:flex;
 @keyframes lh{0%{opacity:0;transform:scale(.4)}20%{opacity:1}100%{opacity:0;transform:translateY(-260%) scale(1.1)}}
 .likes.full .track{animation:lfull 1.4s steps(12)}@keyframes lfull{0%,70%{background:#ffc53d;border-color:#ffc53d}35%{background:#ff4d7d;transform:scaleY(1.35)}}
 .tag b{font:400 .78em/1 var(--dg)}
+
+/* 礼物出场动画：压在名牌上，让开计时器和题目文字 */
+#frame .cutin{left:0;top:0;width:100%;height:auto;z-index:2;pointer-events:none}.mid,.ask,.toast{z-index:3}

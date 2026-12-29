@@ -14,6 +14,7 @@ import { Likes } from './game/likes.js';
 import { MockLive } from './game/live.js';
 import { Audio8 } from './core/audio.js';
 import { Hud } from './ui/hud.js';
+import { Cutin } from './ui/cutin.js';
 import { buildPanel } from './ui/panel.js';
 
 const P = new URLSearchParams(location.search), $ = id => document.getElementById(id);
@@ -28,7 +29,7 @@ G.arena = new Arena(view.scene, G.debris, G.sparks); G.crowd = new Crowd(view.sc
 G.hud = new Hud($('hud'), view); G.hud.clock = () => G.t; G.players = new Players(seed, G.crowd, G.debris, G.sparks, view, audio); G.live = new MockLive(seed);
 G.dir = new Director({ seed, theatre: G.theatre, arena: G.arena, players: G.players, audio, view, live: G.live, hud: G.hud, sea: G.sea, sparks: G.sparks, debris: G.debris });
 G.arena.on = (e, i) => { audio.play({ crumble: 'crumble', smash: 'smash', chomp: 'chomp', burp: 'burp', spring: 'spring' }[e]); view.shake = Math.max(view.shake, { smash: 0.7, crumble: 0.4, chomp: 0.5, spring: 0.4 }[e] || 0); void i; };
-G.gifts = G.dir.gifts = new Gifts(G); G.likes = G.dir.likes = new Likes(G); G.players.sealed = new Set(); if (PACE[P.get('pace')]) G.dir.pace = PACE[P.get('pace')]; G.hud.setLang(P.get('lang') || 'both'); G.players.bolt = (x, z) => G.gifts.boltAt(x, z); G.dir.bind(G.live); G.live.setViewers(+(P.get('viewers') || 70)); const refreshPanel = buildPanel($('panel'), G);
+G.gifts = G.dir.gifts = new Gifts(G); G.cutin = new Cutin(G, $('hud')); G.likes = G.dir.likes = new Likes(G); G.players.sealed = new Set(); if (PACE[P.get('pace')]) G.dir.pace = PACE[P.get('pace')]; G.hud.setLang(P.get('lang') || 'both'); G.players.bolt = (x, z) => G.gifts.boltAt(x, z); G.dir.bind(G.live); G.live.setViewers(+(P.get('viewers') || 70)); const refreshPanel = buildPanel($('panel'), G);
 if (P.has('level')) G.dir.force = P.get('level');
 
 function layout() {
@@ -41,9 +42,9 @@ for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => audio.unlo
 
 /** 逻辑推进与渲染分离，便于快进/截图 */
 G.tick = dt => {
-  G.t += dt; const t = G.t; G.live.update(dt); G.dir.update(t, dt); G.gifts.update(dt); view.update(t, dt); G.theatre.update(t, dt); G.arena.update(t, dt); G.players.update(t, dt, G.dir.boxMode && (G.dir.phase === 'choose' || G.dir.phase === 'replay')); G.debris.update(dt); G.sparks.update(dt);
+  G.t += dt; const t = G.t; G.live.update(dt); G.dir.update(t, dt); G.gifts.update(dt); G.cutin.update(dt); view.update(t, dt); G.theatre.update(t, dt); G.arena.update(t, dt); G.players.update(t, dt, G.dir.boxMode && (G.dir.phase === 'choose' || G.dir.phase === 'replay')); G.debris.update(dt); G.sparks.update(dt);
 };
-G.draw = () => { G.sea.update(G.t, 1 / 60); G.hud.update(G.t, G.dir, G.players); refreshPanel(); view.render(); };
+G.draw = () => { G.sea.update(G.t, 1 / 60); G.hud.update(G.t, G.dir, G.players); G.cutin.draw(); refreshPanel(); view.render(); };
 G.run = s => { for (let i = 0; i < s * 30; i++) G.tick(1 / 30); };
 G.skip = () => { const p = G.dir.phase; for (let i = 0; i < 900 && G.dir.phase === p; i++) G.tick(1 / 30); };
 G.until = (phase, extra = 0) => { for (let i = 0; i < 9000 && G.dir.phase !== phase; i++) G.tick(1 / 30); G.run(extra); };
