@@ -42,6 +42,6 @@ test('弹幕只认单个 A-D，大小写都行', () => {
   for (const x of ['1', '4', '5', 'aaa', 'AB', 'b!', 'ａ', 'E', '选A', '', undefined]) assert.equal(parseChoice(x), -1, String(x));
 });
 test('礼物动画的大字都有点阵字形', () => {
-  const src = readFileSync(new URL('../src/ui/cutin.js', import.meta.url), 'utf8'), words = [...src.matchAll(/(?:zh|en): '([^']+)'/g)].map(m => m[1]); assert.ok(words.length >= 12);
+  const src = readFileSync(new URL('../src/ui/cutin.js', import.meta.url), 'utf8'), words = [...src.matchAll(/(?:zh|en): '([^']+)'/g)].map(m => m[1]); assert.ok(words.length >= 10);
   for (const w of [...words, '+0123456789命!', '+ LIVES!']) for (const ch of w) assert.ok(GLYPH[ch], `缺字：${ch}`);
 });

@@ -1,7 +1,7 @@
 import { avatar } from './avatar.js';
 import { TINT } from '../vox/palette.js';
 import { GLYPH, ROWS } from './pixfont.js';
-import { clamp, lerp, seg, outBack, outC, inQ, outElastic, outBounce, damp, TAU } from '../core/ease.js';
+import { clamp, lerp, seg, outBack, outC, inQ, outBounce, damp, TAU } from '../core/ease.js';
 
 /** 礼物出场动画：像素风斜切特写。每种礼物一个搞怪角色。
  *  动作用矢量路径描述（1078 宽坐标，原点在画布中心），再逐点采样到 154×144 的像素画布：
@@ -9,14 +9,12 @@ import { clamp, lerp, seg, outBack, outC, inQ, outElastic, outBounce, damp, TAU 
 const INK = '#1c1533', W = 1078, H = 1008, PX = 7, PW = W / PX, PH = H / PX, SS = 3, FPS = 12, SL = 1 / 6, FONT = '"Pixelify Sans","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
 /** dur 秒数；hit 高潮时刻（占比），大字在这一刻砸下来 */
 export const CUTS = {
-  wand: { dur: 1, hit: 0.42, h: 264, bg: '#1f7fe0', dot: '#43a0f7', bar: '#ffcf3a', zh: '变大!', en: 'BIGGER!', sfx: 'pop' },
   mirror: { dur: 1.9, hit: 0.44, h: 264, bg: '#178a4c', dot: '#2fae68', bar: '#ff9b2f', zh: '吞掉!', en: 'GULP!', sfx: 'chomp' },
   battery: { dur: 2.1, hit: 0.42, h: 280, bg: '#6a2fc0', dot: '#8650dd', bar: '#d6ff3d', zh: '+1命!', en: '+1 LIFE!', sfx: 'smash' },
   heart: { dur: 2.6, hit: 0.44, h: 300, bg: '#e8408c', dot: '#ff6aab', bar: '#ffffff', zh: '复活!', en: 'REVIVE!', sfx: 'burp' },
   airdrop: { dur: 3, hit: 0.42, h: 320, bg: '#c41f3e', dot: '#e23c58', bar: '#2a2140', zh: '霸王!', en: 'KING!', sfx: 'jackpot' },
   king: { dur: 2.8, hit: 0.46, h: 300, bg: '#3b2a8c', dot: '#5440b5', bar: '#ffcf3a', zh: '新王!', en: 'NEW KING!', sfx: 'win' },
 };
-const MEGA = { dur: 1.4, zh: '巨人!', en: 'GIANT!' };
 // ———————— 像素化 ————————
 /** 亮色 → 暗部色；没有暗部的颜色单列在后面 */
 const DARK = { '#ffd0a6': '#e8a077', '#ff3d7f': '#b81f5c', '#ffe28a': '#e0b04a', '#ff9cc6': '#e06a9e', '#ffcf3a': '#e8982a', '#cfa4ff': '#9a6ae0', '#b77cff': '#8448d8', '#a9743f': '#7a4d28', '#ff4d4f': '#b82a3c', '#d9deea': '#98a2c0', '#2a2f55': '#1f2245', '#7dff5a': '#3fbf3f', '#ffe03a': '#f0a020', '#ff8fbc': '#d85c94', '#ff3d6e': '#bd1c4c', '#c4123f': '#8a0c2c', '#c9f3ff': '#86c4e6', '#ffc53d': '#e08a1e', '#c98a4b': '#96602f', '#e0a463': '#b4763c', '#4a4058': '#332a44', '#2bb653': '#1c8440', '#f4f4ff': '#b4bbe0', '#ffb52e': '#e07a1a', '#ff7fc0': '#d2508f', '#b9793f': '#8a5428', '#8f5a30': '#6a3f20', '#ff9b2f': '#d8701a', '#ff7a1f': '#c8560f', '#4a3d86': '#30265e', '#4fc34f': '#2c8a3a', '#ff7a6e': '#d84a4a', '#ffb9d8': '#e088b4', '#ffe9a8': '#dcae5a', '#dfe3fb': '#a3abd6', '#fff04a': '#f0b428' };
@@ -70,21 +68,6 @@ const halo = (p, y, k) => { const w = 84 * k; p.limb([-w, y, 0, y + 48, w, y], 1
 const white = new Map(), tintWhite = a => { let w = white.get(a); if (!w) { w = document.createElement('canvas'); w.width = a.width; w.height = a.height; const g = w.getContext('2d'); g.drawImage(a, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, w.width, w.height); if (white.size > 60) white.clear(); white.set(a, w); } return w; };
 
 const ACT = {
-  /** 变大：小河豚猛吸一口气 → 砰，胀成刺球，眼睛都挤成斗鸡眼 */
-  wand(p, { t, q, after, hitT, mega, no }) {
-    const on = after > 0, col = ['#ffb52e', '#ff7fc0', '#7dff5a'][no % 3], suck = seg(t, 0.2, hitT), S = on ? (mega ? 1.42 : 1.12) * (0.62 + 0.38 * outElastic(clamp(after / 0.45))) : 0.46 + 0.1 * suck + 0.03 * Math.sin(t * 60) * suck, ry = on ? 152 : 92, w = Math.sin(q * 30);
-    if (!on) for (let i = 0; i < 6; i++) { const u = (t * 3.2 + rnd(i)) % 1, x = lerp(430, 90, u), y = lerp((rnd(i + 9) - 0.5) * 260, 0, u); if (t > 0.16) p.ball(x, y, 6 + 14 * (1 - u), '#d4f4ff', 9); }
-    p.sticker(() => p.at(0, on ? -10 : Math.sin(q * 18) * 12, on ? Math.sin(q * 16) * 0.1 : -0.08, S, S, () => {
-      p.poly([[-130, 0], [-222, -70 + w * 20], [-196, 0], [-222, 70 + w * 20]], col, 14);
-      if (on) for (let i = 0; i < 15; i++) { const a = i / 15 * TAU + 0.1, r = 148, R = 206 + 10 * Math.sin(q * 40 + i); p.poly([[Math.cos(a - 0.13) * r, Math.sin(a - 0.13) * r], [Math.cos(a) * R, Math.sin(a) * R], [Math.cos(a + 0.13) * r, Math.sin(a + 0.13) * r]], '#fff0c2', 10); }
-      else p.poly([[-40, -84], [10, -140], [40, -84]], col, 14);
-      p.ball(0, 0, 152, col, 14, ry); p.fill(g => g.ellipse(8, ry * 0.5, 112, ry * 0.42, 0, 0, TAU), '#fff0c2'); for (const [x, y, r] of [[-90, -60, 16], [-112, -10, 11], [-50, -100, 12]]) p.fill(g => g.arc(x, y * ry / 152, r, 0, TAU), '#fff0c2');
-      const e = on ? 50 : 40; p.eye(-34 + 20, -44, e, on ? 0.95 : 0.8, on ? 0.2 : 0.1, on ? 0.24 : 0.5); p.eye(78, -44, e, on ? -0.95 : 0.8, on ? 0.2 : 0.1, on ? 0.24 : 0.5);
-      if (on) { p.fill(g => { g.ellipse(-52, 34, 26, 18, 0, 0, TAU); g.ellipse(112, 34, 24, 18, 0, 0, TAU); }, '#ff8f7a'); p.ball(32, 42, 15, '#7c1f3c', 11); } else p.ball(104, 14, 20 + 12 * suck, '#7c1f3c', 13);
-      p.poly([[-70, 20], [-128, 44 + w * 26], [-74, 62]], col, 12);
-    }));
-    if (on && after < 0.12) p.at(0, 0, 0, 1, 1, () => { for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; p.line(g => { g.moveTo(Math.cos(a) * 250, Math.sin(a) * 250); g.lineTo(Math.cos(a) * 350, Math.sin(a) * 350); }, 16, '#fff'); } });
-  },
   /** 去掉错误答案：大鹅斜眼盯住，脖子暴长一口吞下，卡片在脖子里鼓着包滑进肚子 */
   mirror(p, { t, q, after, hitT }) {
     const go = seg(t, hitT - 0.17, hitT), back = seg(after, 0.12, 0.5), X = go * (1 - back), cx = 520, cy = bandY(cx) + 10, rest = [104 + Math.sin(q * 9) * 8, -150], hx = lerp(rest[0], cx - 70, X), hy = lerp(rest[1], cy, X), A = [40, 70], M = [lerp(190, 230, X), lerp(-20, 40, X)], open = go > 0 && after < 0.02 ? 1 : after > 0.62 && after < 0.8 ? 0.6 : 0, fed = after > 0.5;
@@ -176,28 +159,56 @@ const ACT = {
   },
 };
 
+// ———————— 仙女棒：头顶小动画 ————————
+/** 22×22 的小河豚，逐像素画：吸气 → 胀成刺球 → 啪地炸成星星。只写填色，深色描边自动补 */
+const MINI = 22, MDUR = 1.1, MHIT = 0.42, minis = new Map();
+const FISH = [
+  ['....dd......', 'o..oooooo...', 'oooooowwoo..', 'oooooowkoor.', 'ooccccccco..', 'o..cccccc...'],
+  ['....dd......', 'o..oooooo...', 'oooooowwooo.', 'oooooowkoorr', 'ooocccccccrr', 'oocccccccc..', 'o..cccccc...'],
+];
+const FCOL = [['#ffb52e', '#e07a1a'], ['#ff7fc0', '#d2508f'], ['#7dff5a', '#3fbf3f']];
+function miniFrame(no, f) {
+  const key = (no % 3) * 100 + f; if (minis.has(key)) return minis.get(key); const t = f / FPS, [o, d] = FCOL[no % 3], C = { o, d, c: '#fff0c2', w: '#ffffff', k: INK, r: '#7c1f3c', p: '#ff8f7a', y: '#ffe03a' }, m = new Map(), put = (x, y, c) => { if (x > 1 && y > 1 && x < MINI - 2 && y < MINI - 2) m.set(y * MINI + x, C[c]); };
+  if (t < MHIT) { const A = FISH[t > 0.16 ? 1 : 0], x0 = 4 + (t > 0.2 ? f % 2 : 0); A.forEach((r, y) => [...r].forEach((c, x) => { if (c !== '.') put(x0 + x, 9 + y, c); })); }
+  else if (t < MDUR - 0.17) {
+    const R = t < MHIT + 0.09 ? 6.6 : f % 2 ? 5.5 : 6.1, X = 11, Y = 11; for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; for (const q of [R, R + 1, R + 2]) put(Math.round(X + Math.cos(a) * q), Math.round(Y + Math.sin(a) * q), q > R + 1 ? 'c' : 'o'); }
+    for (let y = -8; y <= 8; y++) for (let x = -8; x <= 8; x++) if (x * x + y * y <= R * R) put(X + x, Y + y, y > 2 ? 'c' : y < -3 && x < -2 ? 'o' : x < -4 ? 'd' : 'o');
+    for (const [ex, px] of [[-4, 2], [1, 0]]) for (let y = 0; y < 4; y++) for (let x = 0; x < 3; x++) put(X + ex + x, Y - 4 + y, x === px && (y === 1 || y === 2) ? 'k' : 'w'); put(X - 5, Y + 1, 'p'); put(X + 5, Y + 1, 'p'); put(X - 1, Y + 2, 'r'); put(X, Y + 2, 'r');
+  } else { const r = 5 + (t - MDUR + 0.17) * 26; for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, x = Math.round(11 + Math.cos(a) * r), y = Math.round(11 + Math.sin(a) * r); put(x, y, i % 2 ? 'w' : 'y'); if (i % 2 === 0) { put(x + 1, y, 'y'); put(x - 1, y, 'y'); put(x, y + 1, 'y'); put(x, y - 1, 'y'); } } }
+  const c = document.createElement('canvas'); c.width = c.height = MINI; const g = c.getContext('2d'), grow = (k, col) => { g.fillStyle = col; for (const n of m.keys()) { const x = n % MINI, y = (n / MINI) | 0; for (let a = -k; a <= k; a++) for (let b = -k; b <= k; b++) if (Math.abs(a) + Math.abs(b) <= k) g.fillRect(x + a, y + b, 1, 1); } };
+  if (t < MDUR - 0.17) grow(1, INK); for (const [n, col] of m) { g.fillStyle = col; g.fillRect(n % MINI, (n / MINI) | 0, 1, 1); } minis.set(key, c); return c;
+}
+
 export class Cutin {
   constructor(G, root) {
-    this.G = G; this.cv = document.createElement('canvas'); this.cv.className = 'cutin'; this.cv.hidden = true; root.insertBefore(this.cv, root.querySelector('.big')); this.out = this.cv.getContext('2d'); this.src = document.createElement('canvas'); this.src.width = PW * SS; this.src.height = PH * SS; this.c = this.src.getContext('2d', { willReadFrequently: true }); this.low = document.createElement('canvas'); this.low.width = PW; this.low.height = PH; this.lc = this.low.getContext('2d'); this.im = this.lc.createImageData(PW, PH); this.px32 = new Uint32Array(this.im.data.buffer); this.b = new Uint8Array(PW * PH); this.pen = new Pen(this.c); this.q = []; this.cur = null; this.t = 0; this.no = 0;
+    this.G = G; this.cv = document.createElement('canvas'); this.cv.className = 'cutin'; this.cv.hidden = true; root.insertBefore(this.cv, root.querySelector('.big')); this.out = this.cv.getContext('2d'); this.src = document.createElement('canvas'); this.src.width = PW * SS; this.src.height = PH * SS; this.c = this.src.getContext('2d', { willReadFrequently: true }); this.low = document.createElement('canvas'); this.low.width = PW; this.low.height = PH; this.lc = this.low.getContext('2d'); this.im = this.lc.createImageData(PW, PH); this.px32 = new Uint32Array(this.im.data.buffer); this.b = new Uint8Array(PW * PH); this.pen = new Pen(this.c); this.q = []; this.cur = null; this.t = 0; this.no = 0; this.root = root; this.heads = []; this.hn = 0;
+  }
+  /** 仙女棒只在玩家头顶演，不占全屏、不排队。连送时上一条快演完才重播；big 为满 10 根，放大一号 */
+  head(p, big) {
+    const o = this.heads.find(h => h.p === p); if (o) { o.big ||= big; if (o.t > MHIT + 0.25) o.t = 0; return; } if (this.heads.length >= 24) this.heads.shift().e.remove();
+    const e = document.createElement('canvas'); e.width = e.height = MINI; e.className = 'mini'; this.root.insertBefore(e, this.cv); this.heads.push({ p, big, e, t: 0, no: this.hn++, f: -1 });
+  }
+  drawHeads() {
+    const V = this.G.view, u = V.w / W, at = [0, 0]; for (const h of this.heads) { const s = (h.big ? 8 : 5) * u * MINI, f = Math.floor(h.t * FPS); if (f !== h.f) { h.f = f; const g = h.e.getContext('2d'); g.clearRect(0, 0, MINI, MINI); g.drawImage(miniFrame(h.no, f), 0, 0); } this.G.hud.headAt(h.p, at); h.e.style.width = h.e.style.height = s.toFixed(1) + 'px'; h.e.style.transform = `translate(${Math.min(V.w - s, Math.max(0, at[0] * V.w - s / 2)).toFixed(1)}px,${Math.max(V.h * 0.488, at[1] * V.h - s - 12 * u).toFixed(1)}px)`; }
   }
   /** 今日第一易主：插到最前面播 */
-  crown(e, old) { this.q.push({ key: 'king' + e.id, id: 'king', name: e.name, n: 1, gain: 1, mega: false, at: this.t, rank: RANK.indexOf('king'), e, old }); }
+  crown(e, old) { this.q.push({ key: 'king' + e.id, id: 'king', name: e.name, n: 1, gain: 1, at: this.t, rank: RANK.indexOf('king'), e, old }); }
   /** 收到礼物。n 为连击总数，gain 为这次新增。同一人连送同一种礼物只累加数字，不重复排队 */
-  push(uid, name, id, n, mega = false, gain = n) {
-    const key = uid + id, now = this.t, a = this.cur; if (a && a.key === key && a.t < a.dur * 0.6 && (!mega || a.mega)) { a.n = n; a.gain += gain; a.bump = now; return; }
-    const w = this.q.find(x => x.key === key); if (w) { w.n = n; w.gain += gain; w.mega ||= mega; return; } this.q.push({ key, id, name, n, gain, mega, at: now, rank: RANK.indexOf(id) });
+  push(uid, name, id, n, gain = n) {
+    const key = uid + id, now = this.t, a = this.cur; if (a && a.key === key && a.t < a.dur * 0.6) { a.n = n; a.gain += gain; a.bump = now; return; }
+    const w = this.q.find(x => x.key === key); if (w) { w.n = n; w.gain += gain; return; } this.q.push({ key, id, name, n, gain, at: now, rank: RANK.indexOf(id) });
   }
   update(dt) {
-    this.t += dt; const a = this.cur; if (a) { const h = a.t < a.hitT; a.y = damp(a.y, this.zone(), 14, dt); a.t += dt * a.rate; if (h && a.t >= a.hitT) this.G.audio.play(a.cfg.sfx, 1); if (a.t >= a.dur) this.cur = null; }
+    this.t += dt; this.heads = this.heads.filter(h => { h.t += dt; if (h.t < MDUR && h.p.state !== 'dead') return true; h.e.remove(); return false; }); const a = this.cur; if (a) { const h = a.t < a.hitT; a.y = damp(a.y, this.zone(), 14, dt); a.t += dt * a.rate; if (h && a.t >= a.hitT) this.G.audio.play(a.cfg.sfx, 1); if (a.t >= a.dur) this.cur = null; }
     if (this.cur || !this.q.length || this.G.hud.sp || (this.G.dir.phase === 'podium' && this.G.dir.pt > 0.5)) return; // 点名和局末榜单期间先等着
     // 便宜礼物排太久就不播了（3D 效果和横幅已经给过反馈），贵的一定会播，先播贵的
-    this.q = this.q.filter(x => this.t - x.at < (x.mega ? 15 : [5, 12, 1e9, 1e9, 1e9, 20][x.rank])); if (!this.q.length) return; this.q.sort((x, y) => y.rank - x.rank || x.at - y.at);
-    const x = this.q.shift(), cfg = x.mega ? { ...CUTS[x.id], ...MEGA } : CUTS[x.id], dur = cfg.dur, rate = Math.min(1 + this.q.length * 0.15, 1.6, Math.max(1, dur)); this.no++; this.cur = { ...x, cfg, dur, rate, hitT: dur * cfg.hit, t: 0, s: this.no % 2 ? 1 : -1, y: this.zone(), bump: -9 };
+    this.q = this.q.filter(x => this.t - x.at < [12, 1e9, 1e9, 1e9, 20][x.rank]); if (!this.q.length) return; this.q.sort((x, y) => y.rank - x.rank || x.at - y.at);
+    const x = this.q.shift(), cfg = CUTS[x.id], dur = cfg.dur, rate = Math.min(1 + this.q.length * 0.15, 1.6, Math.max(1, dur)); this.no++; this.cur = { ...x, cfg, dur, rate, hitT: dur * cfg.hit, t: 0, s: this.no % 2 ? 1 : -1, y: this.zone(), bump: -9 };
   }
   /** 演题时待在下方平台区，抢台和处刑时待在幕布前，两头都不挡关键信息 */
   zone() { return ['choose', 'judge', 'reset', 'special'].includes(this.G.dir.phase) ? 0.322 : 0.63; }
   draw() {
-    const a = this.cur; if (this.cv.hidden !== !a) this.cv.hidden = !a; if (!a) { this.last = ''; return; }
+    this.drawHeads(); const a = this.cur; if (this.cv.hidden !== !a) this.cv.hidden = !a; if (!a) { this.last = ''; return; }
     const V = this.G.view, u = V.w / PW, k = Math.max(2, Math.min(8, Math.ceil(u * Math.min(devicePixelRatio || 1, 2)))); this.cv.style.transform = `translateY(${(Math.round((a.y * V.h / u) - PH / 2) * u).toFixed(1)}px)`;
     // 只在换帧时重画
     const f = Math.floor(a.t * FPS), key = [a.key, this.no, f, a.n, k].join(); if (key === this.last) return; this.last = key; this.frame({ ...a, t: f / FPS + 0.004 }, k);
@@ -231,7 +242,7 @@ export class Cutin {
   /** 送礼人名字要认得清，用全分辨率画 */
   name(o, { x, y, w, nm, num, f, bump }, k) { const u = k / PX; o.textBaseline = 'middle'; o.textAlign = 'left'; o.fillStyle = '#fff'; o.font = `700 ${f * u}px ${FONT}`; o.fillText(nm, (x + 4) * k, (y + 5.8) * k); if (num) { o.textAlign = 'right'; o.fillStyle = '#ffcf3a'; o.font = `400 ${(bump ? 48 : 36) * u}px "Press Start 2P"`; o.fillText(num, (x + w - 3) * k, (y + 6) * k); } }
   paint(c, a) {
-    const { cfg, t, dur, hitT, s, id } = a, k = t / dur, after = t - hitT, out = inQ(seg(t, dur - 0.2, dur)), L = 1500, big = a.rank >= 2, sh = after > 0 ? Math.exp(-after * 9) * (big ? 24 : 14) : 0, lift = x => -SL * x;
+    const { cfg, t, dur, hitT, s, id } = a, k = t / dur, after = t - hitT, out = inQ(seg(t, dur - 0.2, dur)), L = 1500, big = a.rank >= 1, sh = after > 0 ? Math.exp(-after * 9) * (big ? 24 : 14) : 0, lift = x => -SL * x;
     c.save(); c.translate(Math.sin(t * 91) * sh, Math.cos(t * 83) * sh); c.save(); c.transform(1, -SL * s, 0, 1, 0, 0);
     // 斜切色带：从角色一侧刷进来，朝另一侧抽走
     const band = (y, h, d, col, edge) => { const i = outC(seg(t, d, d + 0.16)), x0 = -L / 2 + out * L, x1 = -L / 2 + i * L; if (x1 <= x0) return false; const f = x => x * s; c.beginPath(); c.moveTo(f(x0), y - h / 2); c.lineTo(f(x1 + 40), y - h / 2); c.lineTo(f(x1 - 40), y + h / 2); c.lineTo(f(x0 - 80), y + h / 2); c.closePath(); if (edge) { c.lineWidth = 36; c.strokeStyle = '#fff'; c.stroke(); c.lineWidth = 12; c.strokeStyle = INK; c.stroke(); } c.fillStyle = col; c.fill(); return true; };
@@ -239,7 +250,7 @@ export class Cutin {
     if (band(0, h, 0, after >= 0 && after < 0.05 ? cfg.bar : cfg.bg, true)) { c.save(); c.clip(); for (let i = 0; i < 11; i++) { const w = 160 + rnd(i) * 340, x = ((rnd(i + 30) * 1700 + t * (1900 + rnd(i + 7) * 1500)) % 1700) - 900, y = Math.round((-h / 2 + rnd(i + 60) * h) / PX) * PX, g = i % 4 ? PX : PX * 2; c.fillStyle = i % 3 ? cfg.dot : cfg.bar; c.fillRect(s > 0 ? x : -x - w, y, w, g); } c.restore(); }
     c.restore();
     // 角色：弹性滑入，结尾加速冲出
-    const e = outBack(seg(t, 0.06, 0.34)), cx = lerp(-900, big ? -300 : -278, e) + out * 1500; c.save(); c.translate(s * cx, (big ? -14 : -4) + lift(cx)); c.scale(s, 1); const Z = [0.9, 0.92, 1, 1, 1, 1][a.rank]; c.scale(Z, Z); ACT[id](this.pen, { t, k, q: t, after, hitT, dur, n: a.gain, mega: a.mega, s, no: this.no, e: a.e, old: a.old }); c.restore();
+    const e = outBack(seg(t, 0.06, 0.34)), cx = lerp(-900, big ? -300 : -278, e) + out * 1500; c.save(); c.translate(s * cx, (big ? -14 : -4) + lift(cx)); c.scale(s, 1); const Z = [0.92, 1, 1, 1, 1][a.rank]; c.scale(Z, Z); ACT[id](this.pen, { t, k, q: t, after, hitT, dur, n: a.gain, s, no: this.no, e: a.e, old: a.old }); c.restore();
     if (id === 'airdrop') this.ticks(c, a, out, after); c.restore();
     // 送礼人名牌
     const i = outBack(seg(t, 0.16, 0.36)); if (i <= 0) return null; const o = this.out, num = a.n > 1 ? '×' + Math.min(a.n, 999) : ''; let f = 50; o.font = `700 50px ${FONT}`; let w1 = o.measureText(a.name).width; if (w1 > 380) { f = 50 * 380 / w1; w1 = 380; } const w = Math.ceil((w1 + (num ? num.length * 36 + 22 : 0)) / PX) + 7, X = 238 + out * 1300 + (1 - i) * 700;

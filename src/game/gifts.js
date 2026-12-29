@@ -28,7 +28,7 @@ export class Gifts {
     const id = resolveGift(e); if (!id) return; const { players, dir, hud, audio } = this.G, n = clamp(e.repeatCount | 0 || 1, 1, 999);
     const p = players.map.get(e.uniqueId) || players.join(e.uniqueId, e.nickname, !dir.canJoin(), e.you); p.tagT = players.t + 5;
     const key = p.id + id, c = this.combo.get(key), k = c && players.t - c.t < 6 ? c.n + n : n; this.combo.set(key, { n: k, t: players.t });
-    hud.gift(p.name, id, k); const w0 = p.wands || 0; this.G.cutin?.push(p.id, p.name, id, k, id === 'wand' && w0 < FULL && w0 + n >= FULL, n); audio.play('gift', { wand: 0, mirror: 2, battery: 3 }[id] ?? 4);
+    hud.gift(p.name, id, k); if (id === 'wand') this.G.cutin?.head(p, (((p.wands || 0) / FULL) | 0) < ((((p.wands || 0) + n) / FULL) | 0)); else this.G.cutin?.push(p.id, p.name, id, k, n); audio.play('gift', { wand: 0, mirror: 2, battery: 3 }[id] ?? 4);
     if (GIFTS[id].big) { for (let i = 0; i < n; i++) this.queue.push({ id, uid: p.id, name: p.name, skin: p.skin, color: p.color }); }
     else if (id === 'wand') this.wand(p, k, n);
     else for (let i = 0; i < n; i++) this.wait.push({ id, uid: p.id });
@@ -55,8 +55,8 @@ export class Gifts {
   // ———————— 1 钻 仙女棒 ————————
   /** 每根大一点；满 10 根像素跳变成巨人 + 全场烟花，之后每 10 根再放一次 */
   wand(p, k, n) {
-    const { players, sparks, audio } = this.G; p.sparkle = Math.max(p.sparkle || 0, players.t) + 5; p.bump = 1; audio.play('wand', k); const w0 = p.wands || 0; p.wands = w0 + n; if (((w0 / FULL) | 0) < ((p.wands / FULL) | 0)) { this.fireworks(); if (w0 < FULL) this.giant(p); } const m = this.icon('wand', 1.7), cols = [0xffe28a, 0xffffff, TINT[p.color][2], 0xff8fbc];
-    this.anim(1.1, (t, dt) => { const o = this.at(p), a = t * 9; m.position.set(o.x + Math.cos(a) * 1.1, o.y + 2.7 + Math.sin(t * 6) * 0.3, o.z + Math.sin(a) * 0.8 + 0.4); m.rotation.z = Math.sin(t * 16) * 0.5; m.scale.setScalar(1.7 * outBack(clamp(t / 0.18)) * (1 - inQ(seg(t, 0.85, 1.1))) + 0.001); if (Math.random() < dt * 45) sparks.emit(m.position.x, m.position.y + 0.5, m.position.z, fx.pick(cols), { s: 0.17, life: 0.6, g: -5, v: [fx.f(-2, 2), fx.f(0, 3), fx.f(-2, 2)] }); }, [m]);
+    const { players, sparks, audio } = this.G; p.sparkle = Math.max(p.sparkle || 0, players.t) + 5; p.bump = 1; audio.play('wand', k); const w0 = p.wands || 0; p.wands = w0 + n; if (((w0 / FULL) | 0) < ((p.wands / FULL) | 0)) { this.fireworks(); if (w0 < FULL) this.giant(p); } const cols = [0xffe28a, 0xffffff, TINT[p.color][2], 0xff8fbc];
+    this.anim(1.1, (t, dt) => { const o = this.at(p), a = t * 9; if (Math.random() < dt * 40) sparks.emit(o.x + Math.cos(a) * 1.1, o.y + 1.6 + Math.sin(t * 6) * 0.6, o.z + Math.sin(a) * 0.8 + 0.4, fx.pick(cols), { s: 0.17, life: 0.6, g: -5, v: [fx.f(-2, 2), fx.f(0, 3), fx.f(-2, 2)] }); });
   }
   giant(p) {
     const { players, audio, view } = this.G, from = p.size || 1; players.toFront(p); audio.play('grow');

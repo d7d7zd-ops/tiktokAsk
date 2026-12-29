@@ -116,3 +116,6 @@ input[type=range]{width:100%;accent-color:#ffc53d;height:28px}.row{display:flex;
 .cr .row.out{opacity:0;transform:translateY(calc(5*var(--u)*98))}.cr .row.set{border-color:#fff}.cr .row.r1.set{background:#8a5a00;border-color:#ffcf3a}
 .cr .rk{font:400 calc(var(--u)*36)/1 var(--dg);color:#ffcf3a;width:calc(var(--u)*46);text-align:center;flex:none}.cr .pav{height:calc(var(--u)*72);width:calc(var(--u)*64);object-fit:contain;flex:none}.cr .nm{flex:1;min-width:0;font-weight:700;font-size:calc(var(--u)*42);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cr .up{font-weight:700;font-size:calc(var(--u)*36);color:#7dff5a;opacity:0}.cr .set .up{opacity:1}.cr .sc{font:400 calc(var(--u)*32)/1 var(--dg);flex:none}
 #rk{list-style:none;margin:10px 0 0;padding:0}#rk li{display:flex;gap:10px;padding:5px 0;border-top:1px solid var(--line)}#rk b{width:22px;color:#ffc53d}#rk span:nth-child(2){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 仙女棒头顶小动画 */
+#hud .mini{left:0;top:0;z-index:2;image-rendering:pixelated}
