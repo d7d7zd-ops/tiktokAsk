@@ -29,7 +29,7 @@ export class Hud {
     this.big = el('big', root); this.toast = el('toast', root); this.feedEl = el('feed', root); this.pod = el('podium', root); this.title = el('title', root); this.title.innerHTML = '<b>VOXEL</b><b>WATCH!</b>'; this.clock = () => 0; this.qa = el('ask', root); this.qz = el('zh', this.qa, 'p'); this.qn = el('en', this.qa, 'p'); this.lb = el('likes', root); img('heart', 'red', this.lb); this.lf = el('fill', el('track', this.lb)); this.lt = el('lt', this.lf.parentNode); this.lt.innerHTML = '<span class="zh">点赞集满，再看一次题目</span> <span class="en">LIKE to replay</span>'; this.ls = el('ls', this.lb, 'b'); this.gb = el('gifts', root); this.menu = el('menu', root); this.cell = Object.fromEntries(Object.entries(GIFTS).map(([k, g]) => { const c = el('slot', this.menu); img(g.icon, g.color, c); img(g.fx, 'red', c).classList.add('fx'); return [k, c]; })); this.head = el('headline', root); this.qe = el('gqueue', root); this.o = [0, 0]; this.gl = [];
   }
   phase(p, d) {
-    if (p !== 'lobby') { this.lo?.remove(); this.lo = null; }
+    if (p !== 'rule') { this.db?.remove(); this.db = null; } if (p !== 'lobby') { this.lo?.remove(); this.lo = null; }
     this.root.dataset.phase = p; this.pip.forEach((e, i) => { e.classList.toggle('on', i < d.round); e.classList.toggle('now', i === d.round - 1); });
     if (p !== 'reveal') this.spot(null); if (p !== 'podium') { this.cl?.e.remove(); this.cl = null; } if (p === 'reveal') return; this.toast.replaceChildren(); this.toast.className = 'toast'; this.root.classList.remove('toasting'); if (p !== 'judge' && p !== 'replay') this.big.textContent = '';
     if (p === 'podium') { this.pod.replaceChildren(...[1, 0, 2].filter(i => d.champs[i]).map(i => { const e = el('champ c' + i), n = el('', e, 'span'); n.textContent = d.champs[i].name; const w = el('', e, 'small'); w.textContent = d.champs[i].game + ' 分'; return e; })); } else this.pod.replaceChildren();
@@ -54,6 +54,8 @@ export class Hud {
     const i = Math.floor((t - 2.4) / 0.42); if (t < 2.4 || i === c.i || c.i >= c.rows.length) return; c.i = i; const r = c.rows[c.rows.length - 1 - i]; if (!r) { c.i = 99; return; }
     const at = r.rank - 1, cur = c.rows.slice().sort((a, b) => +a.d.style.getPropertyValue('--y') - +b.d.style.getPropertyValue('--y')); cur.splice(cur.indexOf(r), 1); cur.splice(at, 0, r); cur.forEach((x, j) => x.d.style.setProperty('--y', j)); r.d.classList.remove('out'); r.d.classList.add('set'); r.n.style.visibility = ''; sound(at ? i * 2 : -1);
   }
+  /** 最后一题：双倍分印章，只在读题时出现 */
+  double() { this.db?.remove(); const e = (this.db = el('dbl', this.root)), zh = this.lang !== 'en'; e.append(pixText(zh ? '双倍分!' : 'DOUBLE!', 3, '#ffffff', '#ffcf3a')); if (this.lang === 'both') e.append(pixText('DOUBLE POINTS!', 1, '#ffe28a', '#ffe28a')); }
   /** 等待大厅：标题、入场方法和人数，挂在幕布上 */
   lobby() {
     const e = (this.lo = el('lobby', this.root)), zh = this.lang !== 'en', en = this.lang !== 'zh'; e.append(pixText(zh ? '等待玩家加入' : 'WAITING', 2, '#ffffff', '#ffcf3a')); const c = el('lc', e); LETTERS.forEach((l, i) => { const b = el('', c, 'b'); b.textContent = l; b.style.background = hex(TEAM[i]); });

@@ -26,10 +26,11 @@ const levels = k => (k === 'c' ? LV.c : LV.p);
 const IDLE = 5, IDLE_LIFE = 1;
 
 export class Players {
-  constructor(seed, crowd, debris, sparks, view, audio) { Object.assign(this, { crowd, debris, sparks, view, audio }); this.r = new Rng(seed ^ 0xabcdef); this.map = new Map(); this.list = []; this.occ = { c: new Map(), 0: new Map(), 1: new Map(), 2: new Map(), 3: new Map(), g0: new Map(), g1: new Map(), g2: new Map(), g3: new Map(), gc: new Map() }; this.t = 0; this.lv = { c: 0, 0: 0, 1: 0, 2: 0, 3: 0 }; this.bank = new Map(); }
-  join(uid, name, ghost, you = false) {
-    let p = this.map.get(uid); if (p) return p; const r = this.r, old = this.bank.get(uid) || this.board?.look(uid); if (old?.shield > 0) ghost = false; this.bank.delete(uid);
-    p = { id: uid, name, you, skin: r.pick(SKINS), color: r.pick(COLORS), choice: -1, at: -1, state: ghost ? 'ghost' : 'alive', gs: 0, wins: 0, crown: false, big: 1, ph: r.f(0, 6), sp: r.f(8.5, 11.5), pos: new THREE.Vector3(r.f(-2.4, 2.4), 9, r.f(-6, 6)), path: [], ry: 0, spawn: 0, box: 0, fx: null, talk: 0, last: 0, act: 0, ...old };
+  constructor(seed, crowd, debris, sparks, view, audio) { Object.assign(this, { crowd, debris, sparks, view, audio }); this.r = new Rng(seed ^ 0xabcdef); this.map = new Map(); this.list = []; this.occ = { c: new Map(), 0: new Map(), 1: new Map(), 2: new Map(), 3: new Map(), g0: new Map(), g1: new Map(), g2: new Map(), g3: new Map(), gc: new Map() }; this.t = 0; this.lv = { c: 0, 0: 0, 1: 0, 2: 0, 3: 0 }; this.bank = new Map(); this.game = 0; this.total = 0; }
+  /** 随时可以直接上场；只有本局已经死过、退出又回来的人仍是幽灵（有命的除外） */
+  join(uid, name, you = false) {
+    let p = this.map.get(uid); if (p) return p; const r = this.r, old = this.bank.get(uid) || this.board?.look(uid), ghost = old?.died === this.game && !(old.shield > 0); this.bank.delete(uid);
+    p = { id: uid, name, you, skin: r.pick(SKINS), color: r.pick(COLORS), choice: -1, at: -1, state: ghost ? 'ghost' : 'alive', gs: 0, wins: 0, crown: false, big: 1, ph: r.f(0, 6), sp: r.f(8.5, 11.5), pos: new THREE.Vector3(r.f(-2.4, 2.4), 9, r.f(-6, 6)), path: [], ry: 0, spawn: 0, box: 0, fx: null, talk: 0, last: 0, act: 0, ...old, born: this.total };
     this.map.set(uid, p); this.list.push(p); this.seat(p, -1); const s = this.slot(p); p.pos.x = s[0]; p.pos.z = s[1]; return p;
   }
   /** 清理长时间没动作的人；命、形象和战绩存着，回来发一个字母就恢复 */
@@ -41,7 +42,7 @@ export class Players {
   }
   /** 拥挤时普通小人缩小；自己、送过礼的人、戴皇冠的保持原大小 */
   crowdScale(p) { if (p.you || p.crown || p.solo || p.shield > 0 || p.wands > 0 || p.goldLeft > 0 || p.sk === undefined) return 1; const f = p.state === 'ghost' ? Math.sqrt(36 / Math.max(36, this.occ[p.sk].size)) : DENSE[this.lv[p.sk]]; return Math.min(1, Math.max(0.46, f * 1.25)); }
-  leave(uid) { const q = this.map.get(uid); if (q) this.bank.set(uid, { skin: q.skin, color: q.color, wins: q.wins, shield: q.shield || 0 }); this.drop(uid); }
+  leave(uid) { const q = this.map.get(uid); if (q) this.bank.set(uid, { skin: q.skin, color: q.color, wins: q.wins, shield: q.shield || 0, died: q.state === 'alive' ? -1 : this.game }); this.drop(uid); }
   drop(uid) { const p = this.map.get(uid); if (!p) return; this.free(p); this.map.delete(uid); this.list.splice(this.list.indexOf(p), 1); }
   key(p, at) { return p.state === 'ghost' ? (at < 0 ? 'gc' : 'g' + at) : at < 0 ? 'c' : at; }
   free(p) { if (p.sk !== undefined) { const m = this.occ[p.sk]; if (m.get(p.si) === p) m.delete(p.si); } }

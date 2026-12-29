@@ -127,3 +127,6 @@ input[type=range]{width:100%;accent-color:#ffc53d;height:28px}.row{display:flex;
 .ln{display:flex;align-items:center;gap:calc(var(--u)*14);font:400 calc(var(--u)*46)/1 var(--dg)}.ln .ico{height:calc(var(--u)*44)}.ln.hit{animation:lnh .3s steps(4)}@keyframes lnh{0%{transform:scale(1.18)}100%{transform:none}}
 [data-phase=lobby] .mid{visibility:hidden}
 #panel .go{margin-top:18px}#go{width:100%;min-height:52px;font-size:16px}#go.on{background:#ffc53d;color:#1c1533}#go.on:hover{background:#ffd469}
+
+/* 最后一题双倍分 */
+.dbl{left:50%;top:61%;z-index:1;display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*14);background:#a3204f;border:calc(var(--u)*8) solid #ffcf3a;padding:calc(var(--u)*24) calc(var(--u)*44);animation:dbl .5s steps(8) both}.pt.z3{height:calc(var(--u)*140)}@keyframes dbl{0%{opacity:0;transform:translate(-50%,-50%) rotate(-5deg) scale(2.4)}60%{opacity:1;transform:translate(-50%,-50%) rotate(-5deg) scale(.92)}100%{transform:translate(-50%,-50%) rotate(-5deg)}}

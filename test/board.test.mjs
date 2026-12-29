@@ -18,6 +18,9 @@ test('答错连对清零；本局分每局清零，今日分累计', () => {
 test('前 4 题不加冕；易主才播登基，间隔至少 4 题，皇冠始终属于第一名', () => {
   const b = new Board(); let n = 0; for (let i = 0; i < 40; i++) { const s = b.settle([row('a', i % 3 !== 0, 1), row('b', i % 3 !== 1, 1)], 14); if (i < 3) assert.equal(b.king, null); else assert.equal(b.king, b.top()[0].id); if (s?.kind === 'king') { assert.ok(i - n >= 4 || !n); n = i; } } assert.ok(n > 0);
 });
+test('最后一题双倍分，幽灵也翻倍', () => {
+  const b = new Board(); b.settle([row('a', true, 14), row('g', true, 0, true)], 14, 2); assert.equal(b.map.get('a').game, 200); assert.equal(b.map.get('g').day, 100);
+});
 test('点名会轮换，没人答对时不点名', () => {
   const b = new Board(), ids = Array.from({ length: 30 }, (_, i) => 'u' + i), seen = new Set(); for (let i = 0; i < 30; i++) { const s = b.settle(ids.map((id, k) => row(id, (k * 7 + i * 5) % 3 > 0, 1 + ((k * 3 + i) % 11))), 14); assert.ok(s); seen.add(s.id); } assert.ok(seen.size >= 8, '只点到 ' + seen.size + ' 人');
   assert.equal(b.settle(ids.map(id => row(id, false)), 14), null);
@@ -31,5 +34,5 @@ test('局末爬升：带上开局名次和分数', () => {
   const b = new Board(); b.settle([row('a', true, 1), row('b', true, 9)], 14); b.startGame(); for (let i = 0; i < 3; i++) b.settle([row('a', false), row('b', true), row('c', true, 3)], 14); const r = b.climb(); assert.equal(r[0].id, 'b'); assert.equal(r[0].was, 2); assert.ok(r[0].to > r[0].from); assert.equal(r.find(x => x.id === 'c').was, null);
 });
 test('横幅文字都有点阵字形', () => {
-  const src = readFileSync(new URL('../src/ui/hud.js', import.meta.url), 'utf8'), line = src.match(/const SPOT = .*/)[0]; for (const m of line.matchAll(/`([^`]+)`/g)) for (const ch of m[1].replace(/\$\{n\}/g, '0.9')) assert.ok(GLYPH[ch], `缺字：${ch}`); for (const ch of '今日榜TODAY等待玩家加入WAITING') assert.ok(GLYPH[ch]);
+  const src = readFileSync(new URL('../src/ui/hud.js', import.meta.url), 'utf8'), line = src.match(/const SPOT = .*/)[0]; for (const m of line.matchAll(/`([^`]+)`/g)) for (const ch of m[1].replace(/\$\{n\}/g, '0.9')) assert.ok(GLYPH[ch], `缺字：${ch}`); for (const ch of '今日榜TODAY等待玩家加入WAITING双倍分DOUBLEPOINTS') assert.ok(GLYPH[ch]);
 });

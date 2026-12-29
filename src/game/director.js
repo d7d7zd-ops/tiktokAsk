@@ -24,8 +24,7 @@ export class Director {
     live.on('leave', m => { const p = this.players.map.get(m.uniqueId); if (p) p.act = -99; }); live.on('chat', m => this.chat(m)); live.on('gift', m => { this.gifts.receive(m); this.touch(m); }); live.on('like', m => { this.likes.receive(m); this.touch(m); });
   }
   /** 记一次动作；没入场的顺便入场 */
-  touch(m) { const p = this.players.map.get(m.uniqueId) || this.players.join(m.uniqueId, m.nickname, !this.canJoin(), m.you); p.act = this.total; return p; }
-  canJoin() { return this.phase === 'boot' || this.phase === 'lobby' || this.phase === 'intro' || this.phase === 'podium' || (this.round === 1 && ['rule', 'show', 'choose', 'replay'].includes(this.phase)); }
+  touch(m) { const p = this.players.map.get(m.uniqueId) || this.players.join(m.uniqueId, m.nickname, m.you); p.act = this.total; return p; }
   chat(m) {
     const c = parseChoice(m.comment); this.hud.feed(m, c); if (c < 0) return; const p = this.touch(m); if (this.phase !== 'choose' && this.phase !== 'replay' && this.phase !== 'lobby') return; const was = p.choice; this.players.choose(p, c, this.boxMode && this.phase !== 'lobby'); if (was !== p.choice) p.used = this.phase === 'replay' ? this.savedPt : this.pt; if (was !== c && p.you) this.audio.play('jump');
   }
@@ -42,12 +41,12 @@ export class Director {
     for (const p of P.list.slice()) if (this.total - p.act >= 2 && !(p.pass > 0)) P.leave(p.id); P.reset(); for (const p of P.list) { p.solo = false; P.go(p, -1); } audio.bgm = 'calm'; live.phase('lobby', {}); hud.lobby();
   }
   on_intro(S, A, P) {
-    this.game++; this.round = 0; this.board.startGame(); this.live.phase('intro', {}); const th = THEMES[(this.game - 1 + this.themeOff) % THEMES.length]; this.view.setTheme(th); this.sea.setTheme(th); S.clear(); S.bubble(null); S.setStage(this.r.pick(['farm', 'tavern', 'factory', 'arcade'])); S.curtain(0); A.rebuild(); A.setOptions(null); A.bridge(false); P.reset(); for (const p of P.list) { p.solo = false; p.wands = Math.max(0, (p.wands || 0) - (p.wandsOld || 0)); p.wandsOld = 0; } this.audio.bgm = 'calm'; this.view.push = 0; this.audio.play('fanfare');
+    this.game++; this.round = 0; P.game = this.game; this.board.startGame(); this.live.phase('intro', {}); const th = THEMES[(this.game - 1 + this.themeOff) % THEMES.length]; this.view.setTheme(th); this.sea.setTheme(th); S.clear(); S.bubble(null); S.setStage(this.r.pick(['farm', 'tavern', 'factory', 'arcade'])); S.curtain(0); A.rebuild(); A.setOptions(null); A.bridge(false); P.reset(); for (const p of P.list) { p.solo = false; p.wands = Math.max(0, (p.wands || 0) - (p.wandsOld || 0)); p.wandsOld = 0; } this.audio.bgm = 'calm'; this.view.push = 0; this.audio.play('fanfare');
   }
   /** 读题：幕布关着，先用一句话说清楚要看什么 */
   on_rule(S, A, P, audio) {
-    this.round++; this.total++; const q = (this.q = this.quiz.next(this.round, this.force)); this.force = null; this.boxMode = this.round === ROUNDS;
-    this.chooseDur = this.pace.choose; this.replayed = false; this.gifts.onRound(); P.sealed.clear(); this.log.push({ n: this.total, id: q.id, name: q.name, letter: q.correct, key: q.key }); S.clear(); S.setStage(q.set); this.dir = PLAY[q.id](S, q); this.holdCam = { ...this.view.tcTo, ...(S.tiltTo ? { pitch: S.tiltTo + 0.34 } : {}) }; S.bubble(q.ask); S.curtain(0); this.openAt = 0.35; A.bridge(false); audio.play('pop'); S.lvl.visible = false; S.crowd.begin(); S.crowd.end(); this.hud.ask(TEXT[q.id].ask(q), false, HIGH.has(q.id)); A.showHolo(false); A.setOptions(q.options); audio.bgm = 'calm'; for (const p of P.list) { p.choice = -1; p.used = 0; p.happy = p.scared = false; p.box = 0; }
+    this.round++; this.total++; P.total = this.total; const q = (this.q = this.quiz.next(this.round, this.force)); this.force = null; this.boxMode = this.round === ROUNDS;
+    this.chooseDur = this.pace.choose; this.replayed = false; this.gifts.onRound(); P.sealed.clear(); this.log.push({ n: this.total, id: q.id, name: q.name, letter: q.correct, key: q.key }); S.clear(); S.setStage(q.set); this.dir = PLAY[q.id](S, q); this.holdCam = { ...this.view.tcTo, ...(S.tiltTo ? { pitch: S.tiltTo + 0.34 } : {}) }; S.bubble(q.ask); S.curtain(0); this.openAt = 0.35; A.bridge(false); audio.play('pop'); S.lvl.visible = false; S.crowd.begin(); S.crowd.end(); this.hud.ask(TEXT[q.id].ask(q), false, HIGH.has(q.id)); A.showHolo(false); A.setOptions(q.options); audio.bgm = 'calm'; if (this.boxMode) { this.hud.double(); audio.play('jackpot'); } for (const p of P.list) { p.choice = -1; p.used = 0; p.happy = p.scared = false; p.box = 0; }
   }
   on_show(S) { S.lvl.visible = true; S.curtain(1); this.live.phase('show', { dur: this.q.dur / this.pace.rate }); }
   /** 点赞奖励：倒计时暂停，把题目从头再演一遍；期间仍可改选 */
@@ -59,8 +58,8 @@ export class Director {
   on_choose(S, A, P, audio) { audio.bgm = 'rush'; A.bridge(true); audio.play('bridge'); A.showHolo(true); audio.play('holo'); if (this.q.hold === 'close') S.curtain(0); this.lastTick = 99; this.hideAt = 0.9; this.live.phase('choose', { quiz: this.q, round: this.round, dur: this.chooseDur }); }
   on_judge(S, A, P, audio) {
     audio.bgm = 'none'; audio.play('lock'); A.bridge(false); P.lockBoxes(); this.steps = {}; P.safe = this.q.correct; for (const p of P.list) p.pick = p.choice; this.idle = P.list.some(p => p.pick >= 0) ? 0 : (this.idle || 0) + 1; for (const p of A.plats) p.warn = 1; for (const p of P.list) if (p.state === 'alive') p.scared = p.at >= 0;
-    // 发呆没选台的人：由安全岛弹去随机错台（防挂机）
-    const q = this.q; for (const p of P.list) if (p.state === 'alive' && p.at < 0 && !(p.pass > 0)) { p.box = 0; p.choice = this.r.pick([0, 1, 2, 3].filter(i => i !== q.correct)); P.seat(p, p.choice); const s = P.slot(p); p.fx = { k: 'fly', t: -0.1, a: p.pos.clone(), b: { x: s[0], y: 0, z: s[1] } }; p.path = []; }
+    // 发呆没选台的人：由安全岛弹去随机错台（防挂机）；这一题才入场、还没来得及选的人不罚
+    const q = this.q; for (const p of P.list) if (p.state === 'alive' && p.at < 0 && !(p.pass > 0) && !(p.born === this.total && p.choice < 0)) { p.box = 0; p.choice = this.r.pick([0, 1, 2, 3].filter(i => i !== q.correct)); P.seat(p, p.choice); const s = P.slot(p); p.fx = { k: 'fly', t: -0.1, a: p.pos.clone(), b: { x: s[0], y: 0, z: s[1] } }; p.path = []; }
     const wrong = [0, 1, 2, 3].filter(i => i !== q.correct), n = P.counts().c; const last = wrong.sort((a, b) => n[b] - n[a] || (b === q.trap) - (a === q.trap))[0]; this.last = last; this.cold = wrong.filter(i => i !== last); this.gims = this.r.sample(GIMMICKS, 3); if (this.forceGim) this.gims[2] = this.forceGim; this.dead = 0;
   }
   exec(i, gim) { const d = this.arena.execute(i, gim); this.dead += this.players.kill(i, gim, d); }
@@ -102,7 +101,7 @@ export class Director {
     p.starT = P.t + 2.6; p.tagT = P.t + 3; if (p.at >= 0) { const c = platPos(p.at); p.path = [[c.x, c.z + 2.4]]; } this.gifts.ring(p.pos.x, p.pos.z, 0xffc53d);
   }
   score() {
-    const { q, players: P } = this; this.star = this.board.settle(P.list.map(p => ({ p, right: p.pick === q.correct, used: p.used || 0, ghost: p.state === 'ghost' })), this.pace.choose); const hot = P.list.filter(p => (p.streak = this.board.map.get(p.id)?.streak || 0) >= 3).sort((a, b) => b.streak - a.streak).slice(0, 12); for (const p of P.list) p.hot = false; for (const p of hot) p.hot = true; const rk = this.board.ranks(); for (const p of P.list) p.rank = rk.get(p.id) || 0;
+    const { q, players: P } = this; this.star = this.board.settle(P.list.map(p => ({ p, right: p.pick === q.correct, used: p.used || 0, ghost: p.state === 'ghost' })), this.pace.choose, this.round === ROUNDS ? 2 : 1); const hot = P.list.filter(p => (p.streak = this.board.map.get(p.id)?.streak || 0) >= 3).sort((a, b) => b.streak - a.streak).slice(0, 12); for (const p of P.list) p.hot = false; for (const p of hot) p.hot = true; const rk = this.board.ranks(); for (const p of P.list) p.rank = rk.get(p.id) || 0;
     const win = P.list.filter(p => p.state === 'alive' && p.at === q.correct); for (const p of win) { p.scared = false; p.happy = true; }
     // 幽灵：连对两关复活；若场上已无幸存者，答对一关即可翻盘
     const need = win.length ? 2 : 1; let rev = 0; for (const p of P.list) { if (p.state !== 'ghost') continue; if (p.choice === q.correct) { p.gs++; p.happy = true; if (p.gs >= need) { P.revive(p); rev++; } } else if (p.choice >= 0) p.gs = 0; } if (rev) this.audio.play('revive');

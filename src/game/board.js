@@ -24,12 +24,12 @@ export class Board {
   ranks() { return new Map(this.top('day', Infinity).map((e, i) => [e.id, i + 1])); }
   /** 新的一局：本局分清零，记住开局时的名次和分数，局末用来算爬升 */
   startGame() { const r = this.ranks(); this.snap = new Map([...r].map(([id, rank]) => [id, { rank, day: this.map.get(id).day }])); for (const e of this.map.values()) e.game = 0; }
-  /** 结算一题。list: [{p, right, used, ghost, answered}]；返回该被全场点名的人，没人答对返回 null */
-  settle(list, dur) {
+  /** 结算一题。list: [{p, right, used, ghost, answered}]；mult 为倍数（最后一题双倍）；返回该被全场点名的人，没人答对返回 null */
+  settle(list, dur, mult = 1) {
     const before = this.ranks(), old = this.king; this.asked++; const won = [];
     for (const { p, right, used, ghost } of list) {
       if (!right) { const e = this.map.get(p.id); if (e) e.streak = 0; continue; }
-      const e = this.entry(p); e.streak++; e.right++; e.time += used; const add = points(used, dur, e.streak, ghost); e.day += add; e.game += add; won.push({ e, used, ghost, add });
+      const e = this.entry(p); e.streak++; e.right++; e.time += used; const add = points(used, dur, e.streak, ghost) * mult; e.day += add; e.game += add; won.push({ e, used, ghost, add });
     }
     const after = this.ranks(), first = this.top('day', 1)[0]; let crown = null; if (first && first.id !== this.king && this.asked >= 4) { this.king = first.id; if (this.asked - this.lastCrown >= 4) { this.lastCrown = this.asked; crown = { kind: 'king', id: first.id, e: first, old: this.map.get(old) || null }; } }
     this.save(); if (crown) return crown; if (!won.length) return null;

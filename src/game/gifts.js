@@ -26,7 +26,7 @@ export class Gifts {
   // ———————— 收礼 ————————
   receive(e) {
     const id = resolveGift(e); if (!id) return; const { players, dir, hud, audio } = this.G, n = clamp(e.repeatCount | 0 || 1, 1, 999);
-    const p = players.map.get(e.uniqueId) || players.join(e.uniqueId, e.nickname, !dir.canJoin(), e.you); p.tagT = players.t + 5;
+    const p = players.map.get(e.uniqueId) || players.join(e.uniqueId, e.nickname, e.you); p.tagT = players.t + 5;
     const key = p.id + id, c = this.combo.get(key), k = c && players.t - c.t < 6 ? c.n + n : n; this.combo.set(key, { n: k, t: players.t });
     hud.gift(p.name, id, k); if (id === 'wand') this.G.cutin?.head(p, (((p.wands || 0) / FULL) | 0) < ((((p.wands || 0) + n) / FULL) | 0)); else this.G.cutin?.push(p.id, p.name, id, k, n); audio.play('gift', { wand: 0, mirror: 2, battery: 3 }[id] ?? 4);
     if (GIFTS[id].big) { for (let i = 0; i < n; i++) this.queue.push({ id, uid: p.id, name: p.name, skin: p.skin, color: p.color }); }
