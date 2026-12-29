@@ -1,7 +1,7 @@
 // 18 个关卡的“出题器”：只产出纯数据，不碰渲染。
 // 约定返回 { ask 气泡 token, right 正解, decoy 陷阱项, others 两个冷门项, set 布景, dur 演出秒数, hold 抢台期幕布, data }
 import { TINTABLE, FRUITS, HELD, isTintable } from '../vox/items.js';
-import { FLOCK, STACKERS, SKINS, TINTED_SKINS, SLIME_HATS, MORPH_PARTS, MORPH_STYLES } from '../vox/creatures.js';
+import { FLOCK, STACKERS, SKINS, TINTED_SKINS, SLIME_HATS, MORPH_PARTS, MORPH_STYLES, morphDuo } from '../vox/creatures.js';
 import { COLORS } from '../vox/palette.js';
 
 const num = (n, ref) => ({ k: 'num', n, ref });
@@ -14,8 +14,13 @@ function numbers(r, right, naive, ref) {
   for (const n of pool) if (n > 0 && !used.has(n) && out.length < 2) { used.add(n); out.push(n); }
   return { right: num(right, ref), decoy: num(naive, ref), others: out.map(n => num(n, ref)) };
 }
+/** 外观变体：'red' 或双拼 'red:blue'，约 1/8 纯色 */
+const duo = (r, c) => { const d = r.pick(COLORS); return d === c ? c : `${c}:${d}`; };
+/** 花纹只用“中心一点”：连成片的花纹会让人数不清方块 */
+const block = (r, c) => { const d = r.pick(COLORS); return d === c ? `block:${c}` : `block:${c}:${d}`; };
+const TREASURE = ['star', 'gem', 'heart', 'crown', 'key', 'bell', 'duck', 'potion'];
 /** 位置类关卡：给四个位置各发一枚形状与颜色都不同的图标牌 */
-const labels = r => { const c = r.sample(COLORS, 4); return r.sample(TINTABLE, 4).map((n, i) => `item:${n}:${c[i]}`); };
+const labels = r => { const c = r.sample(COLORS, 4); return r.sample(TINTABLE, 4).map((n, i) => `item:${n}:${duo(r, c[i])}`); };
 const place = (L, right, decoy) => ({ right: one(L[right]), decoy: one(L[decoy]), others: L.filter((_, i) => i !== right && i !== decoy).map(one) });
 
 // ———————— 多立方体工具（5 号关） ————————
@@ -46,11 +51,13 @@ export function insertDir(cells) {
 }
 const randQ = r => { const a = [r.f(-1, 1), r.f(-1, 1), r.f(-1, 1), r.f(-1, 1)], l = Math.hypot(...a) || 1; return a.map(v => +(v / l).toFixed(3)); };
 
+const JELLY = ['heart', 'star', 'gem', 'fish', 'duck', 'ghost', 'apple', 'mushroom', 'strawberry', 'pear'];
+
 export const GEN = {
   // —— 一、动态伪装计数 ——
   flock(r) {
-    const T = r.pick(FLOCK), real = r.i(4, 10), fake = r.i(1, 2), run = r.i(0, Math.min(2, 12 - real - fake)), oth = r.i(0, Math.max(0, Math.min(3, 13 - real - fake - run)));
-    const O = r.pick(FLOCK.filter(s => s !== T)), dur = 7.8;
+    const hat = sp => { const h = r.pick([null, ...COLORS]); return h ? `${sp}:${h}` : sp; }, T0 = r.pick(FLOCK), T = hat(T0), real = r.i(4, 10), fake = r.i(1, 2), run = r.i(0, Math.min(2, 12 - real - fake)), oth = r.i(0, Math.max(0, Math.min(3, 13 - real - fake - run)));
+    const O = hat(r.pick(FLOCK.filter(s => s !== T0))), dur = 7.8;
     const list = r.shuffle([...Array(real).fill('real'), ...Array(fake).fill('fake'), ...Array(oth).fill('other')]).map((kind, i, a) => ({ kind, at: 0.2 + (i / Math.max(1, a.length - 1)) * (dur - 4.3) + r.f(-0.08, 0.08) }));
     for (let i = 0; i < run; i++) list.push({ kind: 'run', at: r.f(0.2, 1.1) });
     list.sort((a, b) => a.at - b.at).forEach((a, i) => { a.sp = a.kind === 'other' ? O : T; a.z = [-1.4, 0.2, 1.8][i % 3] + r.f(-0.25, 0.25); a.seed = r.f(0, 6); });
@@ -58,33 +65,33 @@ export const GEN = {
     return { ask: [ref, '=', '?'], ...numbers(r, real, real + fake + run, ref), set: 'farm', dur, hold: 'close', data: { list, ref } };
   },
   conveyor(r) {
-    const f = r.pick(FRUITS), c = r.pick(COLORS), ref = `item:${f}:${c}`, B = r.i(1, 2), F = r.i(4 + B, 10), other = r.i(0, Math.max(0, 11 - F - B));
+    const f = r.pick(FRUITS), c = r.pick(COLORS), skin = duo(r, c), ref = `item:${f}:${skin}`, B = r.i(1, 2), F = r.i(4 + B, 10), other = r.i(0, Math.max(0, 11 - F - B));
     const c2 = r.pick(COLORS.filter(x => x !== c)), f2 = r.pick(FRUITS.filter(x => x !== f));
     const seq = ['fruit', 'fruit', ...r.shuffle([...Array(F - 2).fill('fruit'), ...Array(B).fill('bomb'), ...Array(other).fill('other')])];
     const dur = 8.2, gap = (dur - 4.6) / (seq.length - 1);
-    return { ask: ['item:chest:red', '=', ref, 'x', '?'], ...numbers(r, F - B, F, ref), set: 'factory', dur, hold: 'close', data: { ref, other: `item:${f2}:${c2}`, color: c, seq: seq.map((k, i) => ({ k, at: 0.2 + i * gap })) } };
+    return { ask: ['item:chest:red', '=', ref, 'x', '?'], ...numbers(r, F - B, F, ref), set: 'factory', dur, hold: 'close', data: { ref, other: `item:${f2}:${c2}`, color: skin, seq: seq.map((k, i) => ({ k, at: 0.2 + i * gap })) } };
   },
   snake(r) {
-    const c = r.pick(COLORS), n0 = r.i(3, 6), beans = r.i(3, 6), loss = r.i(1, 3), ref = `block:${c}`;
+    const c = r.pick(COLORS), n0 = r.i(3, 6), beans = r.i(3, 6), loss = r.i(1, 3), ref = block(r, c);
     return { ask: [ref, 'x', '?'], ...numbers(r, n0 + beans - loss, n0 + beans, ref), set: 'arcade', dur: 7.8, hold: 'close', data: { color: c, n0, beans, loss, ref } };
   },
   // —— 二、空间几何透视 ——
   wall(r) {
-    const c = r.pick(COLORS), [W, H] = r.pick([[3, 3], [4, 3], [3, 4], [4, 2], [5, 2], [5, 3]]), ref = `block:${c}`;
+    const c = r.pick(COLORS), [W, H] = r.pick([[3, 3], [4, 3], [3, 4], [4, 2], [5, 2], [5, 3]]), ref = block(r, c);
     let b1, b2, extra;
     do { b1 = Array.from({ length: W }, () => r.i(0, H - 1)); b2 = b1.map(h => (r.chance(0.45) ? r.i(0, h) : 0)); extra = [...b1, ...b2].reduce((a, b) => a + b, 0); } while (extra < 3 || extra > 9);
-    return { ask: [ref, 'x', '?'], ...numbers(r, W * H + extra, W * H, ref), set: 'arcade', dur: 6.6, hold: 'stay', data: { color: c, W, H, b1, b2, dir: r.sign() } };
+    return { ask: [ref, 'x', '?'], ...numbers(r, W * H + extra, W * H, ref), set: 'arcade', dur: 6.6, hold: 'stay', data: { ref, W, H, b1, b2, dir: r.sign() } };
   },
   fit(r) {
-    const c = r.pick(COLORS), n = r.chance(0.65) ? 5 : 6;
+    const c0 = r.pick(COLORS), c = duo(r, c0), n = r.chance(0.65) ? 5 : 6;
     for (;;) {
       const piece = growPiece(r, n, [r.pick([0, 2]), 2, 2]); if (!piece) continue;
       const dir = insertDir(piece), k = canon(piece), mk = canon(mirror(piece)); if (!dir || k === mk) continue;
       const seen = new Set([k, mk]), alt = [];
       for (let t = 0; t < 80 && alt.length < 2; t++) { const q = growPiece(r, n, [r.i(0, 2), r.i(0, 2), 2]); if (!q) continue; const kk = canon(q); if (!seen.has(kk)) { seen.add(kk); alt.push(q); } }
       if (alt.length < 2) continue;
-      const opt = cells => ({ k: 'cells', cells, color: c, q: randQ(r), id: `cells:${c}:${canon(cells)}` });
-      return { ask: ['block:grey', '+', '?', '=', `block:${c}`], right: opt(piece), decoy: opt(mirror(piece)), others: alt.map(opt), set: 'arcade', dur: 6.8, hold: 'stay', data: { piece, dir, color: c } };
+      const opt = cells => ({ k: 'cells', cells, color: c, q: randQ(r), id: `cells:${c.split(':').sort().join(':')}:${canon(cells)}` });
+      return { ask: ['block:grey', '+', '?', '=', `block:${c0}`], right: opt(piece), decoy: opt(mirror(piece)), others: alt.map(opt), set: 'arcade', dur: 6.8, hold: 'stay', data: { piece, dir, color: c } };
     }
   },
   shadow(r) {
@@ -147,15 +154,16 @@ export const GEN = {
     return { ask: ['item:eye:red', 'item:swap:red', '?'], right: o(ch), decoy: o(dec), others: [0, 1, 2, 3].filter(i => i !== ch && i !== dec).map(o), set: 'tavern', dur: 8, hold: 'stay', data: { who, it, ch, dec } };
   },
   morph(r) {
-    const base = r.pick(COLORS), cs = r.shuffle(COLORS.filter(c => c !== base)), before = MORPH_PARTS.map((p, i) => [p, r.i(0, MORPH_STYLES - 1), cs[i]]);
+    const base = r.pick(COLORS), cs = r.shuffle(COLORS.filter(c => c !== base)), paint = (p, s, c) => { const d = r.pick(COLORS); return d === c || !morphDuo(p, s) ? c : `${c}:${d}`; }, before = MORPH_PARTS.map((p, i) => { const s = r.i(0, MORPH_STYLES - 1); return [p, s, paint(p, s, cs[i])]; });
     const four = r.sample([0, 1, 2, 3, 4, 5], 4), ch = four[0], loud = four.find(i => i !== ch && ['wing', 'tail', 'crest'].includes(MORPH_PARTS[i])) ?? four[1];
-    const after = before.map(p => p.slice()); after[ch][1] = (after[ch][1] + r.i(1, 2)) % 3; after[ch][2] = r.pick(COLORS.filter(c => c !== before[ch][2] && c !== base));
+    const after = before.map(p => p.slice()); after[ch][1] = (after[ch][1] + r.i(1, 2)) % 3; after[ch][2] = paint(after[ch][0], after[ch][1], r.pick(COLORS.filter(c => c !== cs[ch] && c !== base)));
     const o = i => ({ k: 'morph', parts: after, part: MORPH_PARTS[i], id: `part:${after[i].join(':')}` });
     return { ask: ['item:hat:purple', 'item:swap:red', '?'], right: o(ch), decoy: o(loud), others: four.filter(i => i !== ch && i !== loud).map(o), set: 'tavern', dur: 8, hold: 'stay', data: { base, before, after, ch, loud } };
   },
   brawl(r) {
     const cs = r.sample(COLORS, 4), who = r.sample(TINTED_SKINS, 4).map((s, i) => `skin:${s}:${cs[i]}`), [k, big] = r.sample([0, 1, 2, 3], 2);
-    return { ask: ['item:fist:red', 'item:one:red', '?'], ...place(who, k, big), set: 'tavern', dur: 7, hold: 'stay', data: { who, k, big, at: r.f(1.1, 1.9), fake: r.pick([0, 1, 2, 3].filter(i => i !== k && i !== big)) } };
+    const hc = r.sample(COLORS, 4), toy = r.sample(HELD.filter(isTintable), 4).map((h, i) => `item:${h}:${hc[i]}`), o = i => ({ k: 'set', refs: [who[i], toy[i]] });
+    return { ask: ['item:fist:red', 'item:one:red', '?'], right: o(k), decoy: o(big), others: [0, 1, 2, 3].filter(i => i !== k && i !== big).map(o), set: 'tavern', dur: 7, hold: 'stay', data: { who, toy, k, big, at: r.f(1.1, 1.9), fake: r.pick([0, 1, 2, 3].filter(i => i !== k && i !== big)) } };
   },
   // —— 五、立体洗牌与障眼法 ——
   barrels(r) {
@@ -172,14 +180,14 @@ export const GEN = {
     }
   },
   cube(r) {
-    const c = r.pick(COLORS), rot = (i, ax, d) => { const v = [i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1], a = (ax + 1) % 3, b = (ax + 2) % 3, w = v.slice(); w[a] = -d * v[b]; w[b] = d * v[a]; return (w[0] > 0 ? 1 : 0) | (w[1] > 0 ? 2 : 0) | (w[2] > 0 ? 4 : 0); };
+    const c = r.pick(COLORS), item = `item:${r.pick(TREASURE)}:${r.pick(COLORS.filter(x => x !== c))}`, rot = (i, ax, d) => { const v = [i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1], a = (ax + 1) % 3, b = (ax + 2) % 3, w = v.slice(); w[a] = -d * v[b]; w[b] = d * v[a]; return (w[0] > 0 ? 1 : 0) | (w[1] > 0 ? 2 : 0) | (w[2] > 0 ? 4 : 0); };
     for (;;) {
       const s = r.i(0, 7), ops = Array.from({ length: 4 }, () => ({ ax: r.i(0, 2), d: r.sign(), fake: false })); ops[r.i(1, 3)].fake = true;
       if (ops.some((o, i) => i && o.ax === ops[i - 1].ax)) continue;
       let p = s, q = s; for (const o of ops) { if (!o.fake) p = rot(p, o.ax, o.d); q = rot(q, o.ax, o.d); }
       if (p === q || p === s) continue;
-      const rest = r.shuffle([0, 1, 2, 3, 4, 5, 6, 7].filter(i => i !== p && i !== q)).slice(0, 2), o = i => ({ k: 'corner', i, color: c });
-      return { ask: ['item:chest:red', '>', '?'], right: o(p), decoy: o(q), others: rest.map(o), set: 'arcade', dur: 7.6, hold: 'stay', data: { color: c, s, ops, end: p } };
+      const rest = r.shuffle([0, 1, 2, 3, 4, 5, 6, 7].filter(i => i !== p && i !== q)).slice(0, 2), o = i => ({ k: 'corner', i, color: c, item });
+      return { ask: [item, '>', '?'], right: o(p), decoy: o(q), others: rest.map(o), set: 'arcade', dur: 7.6, hold: 'stay', data: { color: c, item, s, ops, end: p } };
     }
   },
   bushes(r) {
@@ -204,19 +212,20 @@ export const GEN = {
   },
   // —— 六、视错觉与反差 ——
   jelly(r) {
-    const kind = r.pick(['heart', 'star', 'gem', 'fish', 'duck', 'ghost', 'apple', 'mushroom', 'strawberry', 'pear']), cs = r.sample(COLORS, 4), mode = r.pick(['count', 'volume']);
+    const kind = r.pick(JELLY), cs = r.sample(COLORS, 4), mode = r.pick(['count', 'volume']);
     const many = { n: r.i(8, 10), s: 1 }, few = { n: r.i(2, 3), s: 3 }, mid = [{ n: r.i(3, 4), s: 2 }, { n: r.i(5, 6), s: 1 }], spec = mode === 'count' ? [many, few, ...mid] : [few, many, ...mid];
-    const J = cs.map((c, i) => ({ ref: `item:${kind}:${c}`, color: c, ...spec[i], v: mode === 'count' ? spec[i].n : spec[i].n * spec[i].s ** 3 }));
+    const acc = r.pick([null, ...COLORS.filter(c => !cs.includes(c))]), two = cs.map(() => (acc ? ':' + acc : '')); // 四组共用副色，只靠主色区分
+    const J = cs.map((c, i) => ({ ref: `item:${kind}:${c}${two[i]}`, color: c, ...spec[i], v: mode === 'count' ? spec[i].n : spec[i].n * spec[i].s ** 3 }));
     const drops = r.shuffle(J.flatMap((j, i) => Array.from({ length: j.n }, () => ({ i, s: j.s, x: r.next(), z: r.next() }))));
     return { ask: mode === 'count' ? ['item:crown:yellow', `item:${kind}:grey`, 'x', '?'] : ['item:crown:yellow', `item:${kind}:grey`, 'item:beaker:cyan', '?'], ...place(J.map(j => j.ref), 0, 1), set: 'factory', dur: 7, hold: 'close', data: { J, drops, mode } };
   },
   forge(r) {
-    const ref = `item:${r.pick(['star', 'gem', 'heart', 'bolt', 'flower', 'moon', 'crown'])}:${r.pick(COLORS)}`, n = r.i(4, 9), toe = r.i(1, 2), sweat = 1, smoke = n < 8 ? r.i(0, 1) : 0;
+    const ref = `item:${r.pick(['star', 'gem', 'heart', 'bolt', 'flower', 'moon', 'crown'])}:${duo(r, r.pick(COLORS))}`, n = r.i(4, 9), toe = r.i(1, 2), sweat = 1, smoke = n < 8 ? r.i(0, 1) : 0;
     const beats = ['hit', ...r.shuffle([...Array(n - 1).fill('hit'), ...Array(toe).fill('toe'), 'sweat', ...Array(smoke).fill('smoke')])], gap = Math.min(0.78, 7.6 / beats.length);
     return { ask: ['item:hammer:red', '=', ref, 'x', '?'], ...numbers(r, n, n + toe + sweat + smoke, ref), set: 'factory', dur: 0.7 + beats.length * gap + 0.3, hold: 'close', data: { ref, beats, gap } };
   },
   paint(r) {
-    const cs = r.sample(COLORS, 4), hats = r.sample(SLIME_HATS, 4), S = cs.map((c, i) => `slime:${c}:${hats[i]}`), nb = c => { const x = c % 5, z = (c / 5) | 0, o = []; if (x) o.push(c - 1); if (x < 4) o.push(c + 1); if (z) o.push(c - 5); if (z < 4) o.push(c + 5); return o; };
+    const cs = r.sample(COLORS, 4), hats = r.sample(SLIME_HATS, 4), S = cs.map((c, i) => (hats[i] === 'none' ? `slime:${c}:none` : `slime:${c}:${hats[i]}:${r.pick(COLORS.filter(x => x !== c))}`)), nb = c => { const x = c % 5, z = (c / 5) | 0, o = []; if (x) o.push(c - 1); if (x < 4) o.push(c + 1); if (z) o.push(c - 5); if (z < 4) o.push(c + 5); return o; };
     for (;;) {
       const bucket = r.pick([6, 7, 8, 11, 12, 13, 16, 17, 18]), pos = r.sample([0, 2, 4, 10, 14, 20, 22, 24], 4), start = pos.slice(), g = Array(25).fill(-1), hops = [], STEP = 0.23, T = 22;
       pos.forEach((c, i) => (g[c] = i));

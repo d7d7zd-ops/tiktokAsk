@@ -117,23 +117,30 @@ export const CRE = {
     return v;
   },
 };
+/** 彩色派对帽：帽座位置按物种给 [y, z] */
+const HAT_AT = { sheep: [12, 4], blacksheep: [12, 4], pinksheep: [12, 4], pig: [9, 4], cow: [11, 4], chick: [10, -1], penguin: [11, -1], rabbit: [10, 3] };
+export function hatOn(v, sp, color) {
+  const [a, b, c] = TINT[color], [y, z] = HAT_AT[sp];
+  return v.box(-3, y, z - 1, 6, 1, 4, b).box(-2, y + 1, z - 1, 4, 2, 4, a).box(-2, y + 2, z - 1, 4, 1, 4, c).box(-1, y + 3, z, 2, 1, 2, a).box(-1, y + 4, z, 2, 2, 2, 0xffffff);
+}
 export const FLOCK = ['sheep', 'blacksheep', 'pinksheep', 'pig', 'cow', 'chick', 'penguin', 'rabbit'];
 export const STACKERS = ['boar', 'penguin', 'frog', 'chick', 'rabbit', 'cow', 'pig', 'sheep'];
 
 export const SLIME_HATS = ['crown', 'bow', 'horns', 'cap', 'leaf', 'antenna', 'halo', 'none'];
-export function slimeVox(color, hat = 'none') {
+export function slimeVox(color, hat = 'none', hc) {
+  const [h0, h1, h2] = TINT[hc] || [], hx = (i, d) => (hc ? [h0, h1, h2][i] : d);
   const [a, b, c] = TINT[color], v = new Vox();
   v.box(-5, 0, -5, 10, 2, 10, b).box(-5, 2, -5, 10, 4, 10, a).box(-4, 6, -4, 8, 2, 8, (x, y, z) => (x < -1 && z < 1 ? c : a)).box(-3, 6, -4, 3, 1, 1, c);
   v.cut(-5, 0, -5, 1, 9, 1).cut(4, 0, -5, 1, 9, 1).cut(-5, 0, 4, 1, 9, 1).cut(4, 0, 4, 1, 9, 1);
   bigEyes(v, 2, 4, 1); v.set(-4, 2, 4, 0xff9ab8).set(3, 2, 4, 0xff9ab8).box(-1, 2, 4, 2, 1, 1, b);
   const y = 8;
-  if (hat === 'crown') { v.box(-3, y, -3, 6, 2, 6, C.gold).cut(-2, y, -2, 4, 2, 4); for (const [x, z] of [[-3, -3], [2, -3], [-3, 2], [2, 2]]) v.box(x, y + 2, z, 1, 1, 1, C.gold); v.box(-1, y, 2, 2, 1, 1, C.red); }
-  if (hat === 'bow') v.box(-4, y, 0, 3, 3, 2, 0xff5fa0).box(1, y, 0, 3, 3, 2, 0xff5fa0).box(-1, y, 0, 2, 2, 2, 0xcb3d7f);
-  if (hat === 'horns') for (const x of [-4, 2]) v.box(x, y, -1, 2, 2, 2, 0xf3ead6).box(x + (x < 0 ? 0 : 1), y + 2, -1, 1, 2, 2, 0xd9c9a0);
-  if (hat === 'cap') v.box(-3, y, -3, 6, 2, 6, 0x37406e).box(-3, y, 3, 6, 1, 3, 0xffffff);
-  if (hat === 'leaf') v.box(0, y, 0, 1, 2, 1, 0x6f4226).box(1, y + 2, 0, 4, 1, 2, 0x4bb648).box(-3, y + 2, 0, 3, 1, 2, 0x6fd45e);
-  if (hat === 'antenna') v.box(-1, y, -1, 1, 3, 1, 0x6a748f).box(-2, y + 3, -2, 3, 3, 3, 0xff4d4f, { g: 0.8 });
-  if (hat === 'halo') v.box(-3, y + 2, -3, 6, 1, 6, 0xffe680, { g: 0.7 }).cut(-2, y + 2, -2, 4, 1, 4);
+  if (hat === 'crown') { v.box(-3, y, -3, 6, 2, 6, hx(0, C.gold)).cut(-2, y, -2, 4, 2, 4); for (const [x, z] of [[-3, -3], [2, -3], [-3, 2], [2, 2]]) v.box(x, y + 2, z, 1, 1, 1, hx(2, C.gold)); v.box(-1, y, 2, 2, 1, 1, C.red); }
+  if (hat === 'bow') v.box(-4, y, 0, 3, 3, 2, hx(0, 0xff5fa0)).box(1, y, 0, 3, 3, 2, hx(0, 0xff5fa0)).box(-1, y, 0, 2, 2, 2, hx(1, 0xcb3d7f));
+  if (hat === 'horns') for (const x of [-4, 2]) v.box(x, y, -1, 2, 2, 2, hx(0, 0xf3ead6)).box(x + (x < 0 ? 0 : 1), y + 2, -1, 1, 2, 2, hx(1, 0xd9c9a0));
+  if (hat === 'cap') v.box(-3, y, -3, 6, 2, 6, hx(0, 0x37406e)).box(-3, y, 3, 6, 1, 3, 0xffffff);
+  if (hat === 'leaf') v.box(0, y, 0, 1, 2, 1, 0x6f4226).box(1, y + 2, 0, 4, 1, 2, hx(0, 0x4bb648)).box(-3, y + 2, 0, 3, 1, 2, hx(2, 0x6fd45e));
+  if (hat === 'antenna') v.box(-1, y, -1, 1, 3, 1, 0x6a748f).box(-2, y + 3, -2, 3, 3, 3, hx(0, 0xff4d4f), { g: hc ? 0.35 : 0.8 });
+  if (hat === 'halo') v.box(-3, y + 2, -3, 6, 1, 6, hx(0, 0xffe680), { g: hc ? 0.35 : 0.7 }).cut(-2, y + 2, -2, 4, 1, 4);
   return v;
 }
 
@@ -195,8 +202,10 @@ export const morphBody = color => {
   for (const x of [-3, 1]) { v.box(x, 13, 4, 2, 3, 1, K); v.set(x, 15, 4, W); }
   return v;
 };
-export function morphPart(part, style, color) {
-  const [a, b, c] = TINT[color], v = new Vox();
+/** 该部位是否有副色块（决定双色外观是否真的看得出来） */
+export const morphDuo = (part, style) => part !== 'belly' || style === 1;
+export function morphPart(part, style, color, color2) {
+  const [a, b0, c0] = TINT[color], [b, c] = color2 ? [TINT[color2][0], TINT[color2][0]] : [b0, c0], v = new Vox();
   if (part === 'crest') {
     if (style === 0) v.box(-1, 17, -2, 2, 2, 7, a).box(-1, 19, 3, 2, 1, 2, a).box(-1, 19, 0, 2, 2, 2, a).box(-1, 19, -2, 2, 1, 1, b);
     if (style === 1) v.box(-3, 17, 0, 1, 3, 1, b).box(2, 17, 0, 1, 3, 1, b).box(-4, 20, -1, 3, 3, 3, a).box(1, 20, -1, 3, 3, 3, a);

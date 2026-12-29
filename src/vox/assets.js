@@ -3,10 +3,13 @@ import { Vox } from './model.js';
 import { MAT } from './material.js';
 import { TINT, C } from './palette.js';
 import { itemVox } from './items.js';
-import { CRE, SKIN, slimeVox, morphPart, morphBody } from './creatures.js';
+import { CRE, SKIN, hatOn, slimeVox, morphPart, morphBody } from './creatures.js';
 import { textVox } from './font.js';
 
 const cache = new Map();
+/** 题目外观上万种，几何体按最近使用淘汰，长时间直播显存不涨。dispose 后若仍在场景里，three 会自动重传 */
+const LRU = 700, lru = new Map();
+const touch = (id, g) => { lru.delete(id); lru.set(id, g); if (lru.size > LRU) { const [old, og] = lru.entries().next().value; lru.delete(old); cache.delete(old); og.dispose(); } return g; };
 const mul = (a, b) => {
   const f = s => Math.round((((a >> s) & 255) * ((b >> s) & 255)) / 255) << s;
   return f(16) | f(8) | f(0);
@@ -19,14 +22,14 @@ export const PAIR = { red: 0x3b4a86, orange: 0x4a3a78, yellow: 0x8a4a35, green: 
  *  item:apple:red | cre:sheep | slime:red:crown | skin:cat:red | part:crest:0:red | body:red | block:red | txt:12:red
  */
 export function voxOf(ref) {
-  const [k, a, b, c] = ref.split(':');
+  const [k, a, b, c, d] = ref.split(':');
   switch (k) {
-    case 'item': return itemVox(a, b);
-    case 'cre': return CRE[a]();
-    case 'slime': return slimeVox(a, b);
-    case 'part': return morphPart(a, +b, c);
+    case 'item': return itemVox(a, b, c);
+    case 'cre': return b ? hatOn(CRE[a](), a, b) : CRE[a]();
+    case 'slime': return slimeVox(a, b, c);
+    case 'part': return morphPart(a, +b, c, d);
     case 'body': return morphBody(a);
-    case 'block': { const [m, , l] = TINT[a]; return new Vox().box(0, 0, 0, 3, 3, 3, (x, y, z) => (x === 0 && y === 2 && z === 2 ? l : m)); }
+    case 'block': { const [m, , l] = TINT[a]; if (b) { const m2 = TINT[b][0]; return new Vox().box(0, 0, 0, 3, 3, 3, (x, y, z) => ((x === 1) + (y === 1) + (z === 1) === 2 ? m2 : m)); } return new Vox().box(0, 0, 0, 3, 3, 3, (x, y, z) => (x === 0 && y === 2 && z === 2 ? l : m)); }
     case 'unit': return new Vox().box(0, 0, 0, 1, 1, 1, TINT[a] ? TINT[a][0] : +a);
     case 'txt': return textVox(a, b ? (TINT[b] ? TINT[b][0] : +b) : 0xffffff, { depth: 2, edge: c === 'edge' ? 0x2a2140 : null });
     case 'skin': {
@@ -43,13 +46,14 @@ export function geoOf(ref, fit = 'h') {
   const id = ref + '|' + fit; let g = cache.get(id);
   if (!g) {
     const v = voxOf(ref), { a, b } = v.bounds();
-    const w = b[0] - a[0], h = b[1] - a[1], d = b[2] - a[2];
+    const w = b[0] - a[0], hat = fit === 'h' && /^cre:\w+:/.test(ref) ? voxOf(ref.split(':').slice(0, 2).join(':')).bounds() : { a, b }, h = hat.b[1] - hat.a[1], // 戴帽不缩小身体
+      d = b[2] - a[2];
     const s = 1 / (fit === 'h' ? h : fit === 'raw' ? 1 : Math.max(w, h, fit === 'max3' ? d : 0));
     g = v.geo({ s, anchor: originOf(ref) });
     g.userData.w = w * s; g.userData.h = h * s; g.userData.s = s;
     cache.set(id, g);
   }
-  return g;
+  return touch(id, g);
 }
 export function mesh(ref, size = 1, { fit = 'h', mat = MAT.vox, shadow = true } = {}) {
   const m = new THREE.Mesh(geoOf(ref, fit), mat);
@@ -57,7 +61,7 @@ export function mesh(ref, size = 1, { fit = 'h', mat = MAT.vox, shadow = true } 
   return m;
 }
 export function geoCached(id, build) {
-  let g = cache.get(id); if (!g) cache.set(id, (g = build())); return g;
+  let g = cache.get(id); if (!g) cache.set(id, (g = build())); return id.startsWith('raw|') ? touch(id, g) : g;
 }
 /** 任意体素模型 → Mesh，按 id 缓存 */
 export function vmesh(id, build, opt = {}, mat = MAT.vox) {
@@ -68,6 +72,8 @@ export function vmesh(id, build, opt = {}, mat = MAT.vox) {
 // ————————————————— 选项全息 / 气泡 token —————————————————
 /** 选项描述（纯数据，可序列化 → 也是去重账本的键）:
  *  {k:'num',n,ref}  {k:'one',ref}  {k:'set',refs}  {k:'cells',cells,color}  {k:'corner',i,color}  */
+/** 拼块配色：'red' 纯色，'red:blue' 棋盘双色 */
+export const cellColor = (color, p) => { const c = color.split(':'); return c[(p[0] + p[1] + p[2] + 9) % 2] || c[0]; };
 export function buildOption(o, H = 3.4, mat = MAT.holo) {
   const g = new THREE.Group(); g.userData.spin = true;
   const row = (list, gap) => {
@@ -94,7 +100,7 @@ export function buildOption(o, H = 3.4, mat = MAT.holo) {
     const s = H * 0.3, c = [0, 1, 2].map(i => { const v = o.cells.map(p => p[i]); return (Math.min(...v) + Math.max(...v)) / 2; });
     const inner = new THREE.Group();
     for (const p of o.cells) {
-      const m = mesh(`unit:${o.color}`, s * 0.98, { fit: 'raw', mat });
+      const m = mesh(`unit:${cellColor(o.color, p)}`, s * 0.98, { fit: 'raw', mat });
       m.position.set((p[0] - c[0]) * s, (p[1] - c[1]) * s, (p[2] - c[2]) * s); inner.add(m);
     }
     if (o.q) inner.quaternion.set(...o.q);
@@ -108,7 +114,7 @@ export function buildOption(o, H = 3.4, mat = MAT.holo) {
   } else if (o.k === 'corner') {
     const s = H * 0.42, inner = new THREE.Group();
     for (let i = 0; i < 8; i++) {
-      const on = i === o.i, m = mesh(on ? 'item:chest:red' : `unit:${o.color}`, on ? s * 0.95 : s * 0.9, { fit: on ? 'max' : 'raw', mat: on ? mat : MAT.tint });
+      const on = i === o.i, m = mesh(on ? o.item : `unit:${o.color}`, on ? s * 0.95 : s * 0.9, { fit: on ? 'max' : 'raw', mat: on ? mat : MAT.tint });
       m.position.set((i & 1 ? 0.5 : -0.5) * s, (i & 2 ? 0.5 : -0.5) * s, (i & 4 ? 0.5 : -0.5) * s); inner.add(m);
       if (!on) m.renderOrder = 3;
     }

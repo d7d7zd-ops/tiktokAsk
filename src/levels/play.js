@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Vox } from '../vox/model.js';
 import { MAT, makeVox } from '../vox/material.js';
-import { mesh, vmesh, voxOf, CUBE_YAW } from '../vox/assets.js';
+import { mesh, vmesh, voxOf, CUBE_YAW, cellColor } from '../vox/assets.js';
 import { C, TINT, TEAM, COLORS } from '../vox/palette.js';
 import { fx } from '../core/rng.js';
 import { clamp, lerp, seg, smooth, inQ, outQ, outC, inOut, outBack, outElastic, outBounce, arc, step, TAU } from '../core/ease.js';
@@ -158,11 +158,12 @@ export const PLAY = {
     };
   },
   brawl(S, q) {
-    const { who, k, big, at, fake } = q.data, rest = [0, 1, 2, 3].filter(i => i !== k && i !== big), side = who[k].length % 2 ? 1 : -1, P = []; P[big] = [side * 2.6, 0.2]; P[k] = [side * 5, 0.4]; P[rest[0]] = [-side * 2.2, -0.6]; P[rest[1]] = [-side * 5.4, 0.6];
+    const { who, toy, k, big, at, fake } = q.data, rest = [0, 1, 2, 3].filter(i => i !== k && i !== big), side = who[k].length % 2 ? 1 : -1, P = []; P[big] = [side * 2.6, 0.2]; P[k] = [side * 5, 0.4]; P[rest[0]] = [-side * 2.2, -0.6]; P[rest[1]] = [-side * 5.4, 0.6];
     const sc = i => (i === big ? 2.45 : i === k ? 1.35 : 1.75), c0 = at + 0.75, c1 = q.dur - 1.5;
     S.vox('ring', () => { const v = new Vox(); v.box(0, 0, 0, 40, 1, 18, (x, y, z) => (x === 0 || x === 39 || z === 0 || z === 17 ? 0xe2373f : (x >> 1) + (z >> 1) & 1 ? 0xf3e4c4 : 0xe8d5ad)); return v; }, { s: 0.42 }, 0, 0, 0.4);
     const tb = S.vox('tbl', () => new Vox().box(-4, 4, -3, 8, 1, 6, C.woodL).box(-3, 0, -2, 1, 4, 1, C.wood2).box(2, 0, -2, 1, 4, 1, C.wood2).box(-3, 0, 1, 1, 4, 1, C.wood2).box(2, 0, 1, 1, 4, 1, C.wood2), { s: 0.36, anchor: [0, 0, 0] }, 0, 0.4, -2.2), mug = S.mesh('item:mug:orange', 0.9, 0, 2.6, -2.2, { fit: 'max' });
     S.on(at + 0.14, () => { S.sfx('kick'); S.spark((P[k][0] + P[big][0]) / 2, 1, 0.9, [0xffffff], 5, { s: 0.12 }); }); S.on(c0 + 0.2, () => { tb.visible = mug.visible = false; S.debris.burst(0, 1.4, -2, [C.woodL, C.wood2, 0xffcf3a], 40, { speed: 8, s: 0.36, floor: 0.4, life: 9 }); S.sfx('smash'); }); for (let j = 0; j < 14; j++) S.on(c0 + 0.1 + j * (c1 - c0) / 14, () => { S.poof(fx.f(-2.6, 2.6), fx.f(0.6, 3.4), fx.f(0, 2), [0xf6efe2, 0xd9cfc0], 9, { s: 0.5, speed: 6 }); S.spark(fx.f(-2.6, 2.6), fx.f(1, 4), 2, [0xffd34a, 0xff5a5a, 0xffffff], 6); if (j % 2) S.sfx('punch'); }); S.on(c1, () => S.sfx('tada'));
+    const toys = toy.map(r => S.mesh(r, 1, 0, -20, 0, { fit: 'max', mat: MAT.holo }));
     const kickPose = u => { const a = arc(seg(u, 0, 0.36)); return { leg: 0, lean: a }; };
     const draw = (t, slow) => {
       S.crowd.begin(); const b = step(t, 15);
@@ -176,7 +177,7 @@ export const PLAY = {
           if (t < c1) { const a = b * 9 + i * 1.57, r = 2.1; e.x = Math.cos(a) * r; e.z = Math.sin(a) * 0.9 + 0.4; e.y = 0.42 + Math.abs(Math.sin(b * 11 + i * 2)) * 1.4; e.ry = b * 13 + i; e.al = Math.sin(b * 31 + i) * 2; e.ar = -e.al; e.leg = Math.sin(b * 27 + i); e.rz = Math.sin(b * 17 + i) * 0.5; }
           else { const u = outBounce(seg(t, c1, c1 + 0.5)); if (i === big) { e.x = 0; e.z = 0.2; e.ry = 0; e.al = e.ar = 2.7 + Math.sin(b * 10) * 0.2; e.y += Math.abs(Math.sin(b * 6)) * 0.25; } else { const n = [k, ...rest].indexOf(i); e.x = [-5.2, 4.9, 6.6][n]; e.z = [1.6, 2, -0.6][n]; e.rz = (Math.PI / 2) * u; e.y = 0.42 + (1 - u) * 3 + 0.45 * sc(i); e.ry = 0.2; e.head = 0; } }
         }
-        S.crowd.add(e);
+        S.crowd.add(e); const m = toys[i], fall = !slow && t > c1 && i !== big; m.visible = slow || t < c0 || t > c1; m.scale.setScalar(1.15); m.position.set(e.x, fall ? 2.4 : e.y + 2.5 * sc(i) + 0.55 + Math.sin(b * 2 + i) * 0.06, e.z + (fall ? 0.6 : 0)); // 头顶道具：和小人一起当作身份
       }); S.crowd.end();
     };
     return {
@@ -224,9 +225,9 @@ export const PLAY = {
     };
   },
   wall(S, q) {
-    const { W, H, b1, b2, dir, color } = q.data, ref = `block:${color}`, u = Math.min(1.45, 5.8 / H, 7.6 / W); S.cam({ pitch: 0.1 });
+    const { W, H, b1, b2, dir, ref } = q.data, u = Math.min(1.45, 5.8 / H, 7.6 / W); S.cam({ pitch: 0.1 });
     const tt = S.vox('ttable', () => new Vox().cyl(0, 0, 0, 9.4, 1, (x, y, z) => ((x + z) & 1 ? 0xf0f2ff : 0xd3d9f2)).cyl(0, 1, 0, 8.4, 1, (x, y, z) => (Math.hypot(x, z) > 7.4 ? 0xffc53d : 0x8b7bf0)), { s: 0.42 }, 0, 0, 0);
-    const g = S.add(new THREE.Group(), 0, 0.84, 0), cu = []; const put = (x, y, z) => { const m = mesh(ref, u * 0.98); m.position.set((x - (W - 1) / 2) * u, (y + 0.5) * u, (0.9 - z) * u); g.add(m); cu.push(m); }; void color;
+    const g = S.add(new THREE.Group(), 0, 0.84, 0), cu = []; const put = (x, y, z) => { const m = mesh(ref, u * 0.98); m.position.set((x - (W - 1) / 2) * u, (y + 0.5) * u, (0.9 - z) * u); g.add(m); cu.push(m); };
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) put(x, y, 0); b1.forEach((h, x) => { for (let y = 0; y < h; y++) put(x, y, 1); }); b2.forEach((h, x) => { for (let y = 0; y < h; y++) put(x, y, 2); }); S.on(1.9, () => S.sfx('whoosh'));
     return {
       show(t) { g.rotation.y = dir * inOut(seg(t, 1.8, 4.5)) * TAU; g.position.y = 0.84 + outBounce(seg(t, 0, 0.6)) * 0 ; cu.forEach((m, i) => { const k = outBack(seg(t, i * 0.012, i * 0.012 + 0.3)); m.scale.setScalar(u * 0.98 * Math.max(0.01, k)); }); },
@@ -290,15 +291,15 @@ export const PLAY = {
     };
   },
   fit(S, q) {
-    const { piece, dir, color } = q.data, u = 1.55, g = S.add(new THREE.Group(), 0, 3.7, 0.2), hole = new Set(piece.map(c => c.join(''))), P = c => c.map(v => (v - 1) * u); S.cam({ pitch: 0.36 }); const y0 = dir[0] ? -dir[0] * 0.95 : -0.55;
+    const { piece, dir, color } = q.data, main = color.split(':')[0], u = 1.55, g = S.add(new THREE.Group(), 0, 3.7, 0.2), hole = new Set(piece.map(c => c.join(''))), P = c => c.map(v => (v - 1) * u); S.cam({ pitch: 0.36 }); const y0 = dir[0] ? -dir[0] * 0.95 : -0.55;
     S.vox('fbase', () => new Vox().cyl(0, 0, 0, 7.4, 1, 0xffc53d).cyl(0, 1, 0, 6.4, 1, 0x8b7bf0).cyl(0, 2, 0, 2.6, 1, 0xd3d9f2), { s: 0.34 }, 0, 0, 0.2);
     for (let x = 0; x < 3; x++) for (let y = 0; y < 3; y++) for (let z = 0; z < 3; z++) if (!hole.has('' + x + y + z)) { const m = mesh('unit:0xaab6d6', u * 0.985, { fit: 'raw', mat: MAT.metal }); m.position.set(...P([x, y, z])); g.add(m); }
-    const pc = new THREE.Group(); piece.forEach(c => { const m = mesh(`unit:${color}`, u * 0.975, { fit: 'raw' }); m.position.set(...P(c)); pc.add(m); }); pc.visible = false; g.add(pc);
+    const pc = new THREE.Group(); piece.forEach(c => { const m = mesh(`unit:${cellColor(color, c)}`, u * 0.975, { fit: 'raw' }); m.position.set(...P(c)); pc.add(m); }); pc.visible = false; g.add(pc);
     // 缺口内壁微光，帮助手机小屏看清凹陷
     piece.forEach(c => { const m = mesh('unit:0x5fd0ff', u * 0.3, { fit: 'raw', mat: MAT.glass }); m.position.set(...P(c)); m.castShadow = false; m.userData.gl = 1; g.add(m); }); const gl = g.children.filter(m => m.userData.gl);
     return {
       show(t) { g.scale.setScalar(Math.max(0.01, outBack(seg(t, 0, 0.5)))); g.rotation.y = y0 + Math.sin(t * 0.95) * 0.62; g.rotation.x = Math.sin(t * 0.6) * 0.1; g.position.y = 3.75 + Math.sin(t * 1.5) * 0.1; gl.forEach(m => m.scale.setScalar(u * (0.2 + 0.1 * Math.sin(t * 5)))); },
-      reveal(t) { if (!this.i) { this.i = 1; this.r = g.rotation.y; gl.forEach(m => (m.visible = false)); pc.visible = true; S.sfx('whoosh'); S.onReveal(1.25, () => { S.sfx('snap'); S.view.flash = 0.18; S.view.shake = 0.3; S.spark(0, 3.7, 1.5, [TINT[color][0], 0xffffff], 44, { speed: 11, s: 0.24 }); }); S.onReveal(1.6, () => { S.spot(0, 3.5, 0); S.sfx('win'); }); } S.fire(S.rcues, t); const k = t < 0.8 ? 1 - outC(seg(t, 0, 0.8)) * 0.6 : 0.4 * (1 - inQ(seg(t, 0.9, 1.25))); pc.position.set(dir[0] * k * 12, dir[1] * k * 12, dir[2] * k * 12); g.rotation.set(0, t < 1.4 ? lerp(this.r, y0, smooth(seg(t, 0, 0.8))) : y0 + inOut(seg(t, 1.4, 4.2)) * TAU, 0); g.scale.setScalar(1 + 0.12 * arc(seg(t, 1.25, 1.55))); },
+      reveal(t) { if (!this.i) { this.i = 1; this.r = g.rotation.y; gl.forEach(m => (m.visible = false)); pc.visible = true; S.sfx('whoosh'); S.onReveal(1.25, () => { S.sfx('snap'); S.view.flash = 0.18; S.view.shake = 0.3; S.spark(0, 3.7, 1.5, [TINT[main][0], 0xffffff], 44, { speed: 11, s: 0.24 }); }); S.onReveal(1.6, () => { S.spot(0, 3.5, 0); S.sfx('win'); }); } S.fire(S.rcues, t); const k = t < 0.8 ? 1 - outC(seg(t, 0, 0.8)) * 0.6 : 0.4 * (1 - inQ(seg(t, 0.9, 1.25))); pc.position.set(dir[0] * k * 12, dir[1] * k * 12, dir[2] * k * 12); g.rotation.set(0, t < 1.4 ? lerp(this.r, y0, smooth(seg(t, 0, 0.8))) : y0 + inOut(seg(t, 1.4, 4.2)) * TAU, 0); g.scale.setScalar(1 + 0.12 * arc(seg(t, 1.25, 1.55))); },
     };
   },
   shadow(S, q) {
@@ -313,10 +314,10 @@ export const PLAY = {
     };
   },
   cube(S, q) {
-    const { color, s, ops } = q.data, u = 2.05, g = S.add(new THREE.Group(), 0, 3.9, 0), r = new THREE.Group(); g.rotation.y = CUBE_YAW; g.add(r); S.cam({ pitch: 0.36 });
+    const { color, item, s, ops } = q.data, u = 2.05, g = S.add(new THREE.Group(), 0, 3.9, 0), r = new THREE.Group(); g.rotation.y = CUBE_YAW; g.add(r); S.cam({ pitch: 0.36 });
     S.vox('fbase', () => new Vox().cyl(0, 0, 0, 7.4, 1, 0xffc53d).cyl(0, 1, 0, 6.4, 1, 0x8b7bf0).cyl(0, 2, 0, 2.6, 1, 0xd3d9f2), { s: 0.34 }, 0, 0, 0);
     const cell = [], c = TINT[color], bv = () => new Vox().box(0, 0, 0, 6, 6, 6, (x, y, z) => { const e = [x, y, z].filter(v => v === 0 || v === 5).length; return e >= 2 ? c[1] : c[0]; }); for (let i = 0; i < 8; i++) { const m = vmesh('cc' + color, bv, { s: 1 / 6, anchor: 'center' }); m.scale.setScalar(u * 0.985); m.position.set((i & 1 ? 0.5 : -0.5) * u, (i & 2 ? 0.5 : -0.5) * u, (i & 4 ? 0.5 : -0.5) * u); r.add(m); cell.push(m); }
-    const chest = mesh('item:chest:red', u * 0.8, { fit: 'max', mat: MAT.holo }); chest.position.copy(cell[s].position); r.add(chest); const T0 = 2.05, O = 1.28, axv = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)], Q = [new THREE.Quaternion()]; ops.forEach(o => { const d = new THREE.Quaternion().setFromAxisAngle(axv[o.ax], o.d * Math.PI / 2); Q.push(o.fake ? Q.at(-1).clone() : d.multiply(Q.at(-1))); }); const tq = new THREE.Quaternion(); const mat = gl => cell.forEach((m, i) => { m.material = gl ? MAT.tint : MAT.vox; m.castShadow = !gl; m.renderOrder = gl ? 3 : 0; void i; });
+    const chest = mesh(item, u * 0.8, { fit: 'max', mat: MAT.holo }); chest.position.copy(cell[s].position); r.add(chest); const T0 = 2.05, O = 1.28, axv = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)], Q = [new THREE.Quaternion()]; ops.forEach(o => { const d = new THREE.Quaternion().setFromAxisAngle(axv[o.ax], o.d * Math.PI / 2); Q.push(o.fake ? Q.at(-1).clone() : d.multiply(Q.at(-1))); }); const tq = new THREE.Quaternion(); const mat = gl => cell.forEach((m, i) => { m.material = gl ? MAT.tint : MAT.vox; m.castShadow = !gl; m.renderOrder = gl ? 3 : 0; void i; });
     mat(true); S.on(1.55, () => { mat(false); S.sfx('shut'); S.view.shake = 0.15; }); ops.forEach((o, i) => { S.on(T0 + i * O, () => S.sfx('gear')); if (o.fake) S.on(T0 + (i + 0.42) * O, () => { S.sfx('thud'); S.spark(0, 4, 2, [0xffffff, 0xff8a24], 12); }); });
     return {
       show(t) { const i = clamp(Math.floor((t - T0) / O), -1, ops.length); if (i < 0) r.quaternion.copy(Q[0]); else if (i >= ops.length) r.quaternion.copy(Q[ops.length]); else { const o = ops[i], v = (t - T0 - i * O) / O, e = o.fake ? 0.5 * outC(seg(v, 0, 0.42)) * (1 - inOut(seg(v, 0.52, 0.86))) + (v > 0.42 && v < 0.56 ? Math.sin(t * 90) * 0.02 : 0) : inOut(seg(v, 0, 0.8)); r.quaternion.copy(tq.setFromAxisAngle(axv[o.ax], o.d * (Math.PI / 2) * e)).multiply(Q[i]); } chest.quaternion.copy(r.quaternion).invert(); g.position.y = 3.9 + Math.sin(t * 1.6) * 0.08; g.scale.setScalar(Math.max(0.01, outBack(seg(t, 0, 0.45)))); if (t < 1.5) chest.scale.setScalar(u * 0.8 * (1 + Math.abs(Math.sin(t * 6)) * 0.1)); },

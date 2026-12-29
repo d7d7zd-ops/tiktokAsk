@@ -82,7 +82,14 @@ export const FRUITS = ['apple', 'pear', 'strawberry', 'melon', 'carrot', 'mushro
 export const HELD = ['sword', 'bone', 'fishbone', 'hammer', 'axe', 'drumstick', 'candle', 'mug', 'potion', 'book', 'key', 'flag', 'umbrella', 'flower', 'shield', 'duck', 'balloon', 'lollipop', 'bell', 'fish', 'carrot', 'icecream', 'moon', 'cactus'];
 export const isTintable = n => !FIXED.has(n);
 export const rowsOf = n => I[n].split('|').map(r => r.replace(/ /g, ''));
-export function itemVox(name, color = 'red') {
-  const [a, b, c] = TINT[color] || TINT.red;
-  return fromPixels(rowsOf(name), { ...PAL, 1: a, 2: b, 3: c }, { depth: 2, puff: ['cross', 'check', 'down', 'swap', 'one', 'key', 'sword', 'fishbone'].includes(name) ? 0 : 1 });
+/** 双拼色：把可染色像素按行（或按列）对半分，下半换成 4/5/6 号色 */
+function duo(rows) {
+  const px = rows.flatMap((r, y) => [...r].map((c, x) => ({ c, x, y }))).filter(p => '123'.includes(p.c)); if (!px.length) return rows;
+  const half = k => { const n = {}; px.forEach(p => (n[p[k]] = (n[p[k]] || 0) + 1)); const ks = Object.keys(n).map(Number).sort((a, b) => a - b); let acc = 0, best = [1e9, 0]; for (const v of ks.slice(0, -1)) { acc += n[v]; const d = Math.abs(acc * 2 - px.length); if (d < best[0]) best = [d, v + 1]; } return best; };
+  const ry = half('y'), rx = half('x'), [k, at] = ry[0] <= rx[0] + px.length * 0.25 ? ['y', ry[1]] : ['x', rx[1]];
+  return rows.map((r, y) => [...r].map((c, x) => ('123'.includes(c) && (k === 'y' ? y : x) >= at ? +c + 3 : c)).join(''));
+}
+export function itemVox(name, color = 'red', color2) {
+  const [a, b, c] = TINT[color] || TINT.red, [d, e, f] = TINT[color2] || [a, b, c];
+  return fromPixels(color2 ? duo(rowsOf(name)) : rowsOf(name), { ...PAL, 1: a, 2: b, 3: c, 4: d, 5: e, 6: f }, { depth: 2, puff: ['cross', 'check', 'down', 'swap', 'one', 'key', 'sword', 'fishbone'].includes(name) ? 0 : 1 });
 }
