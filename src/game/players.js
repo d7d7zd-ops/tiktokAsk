@@ -40,8 +40,8 @@ export class Players {
       const bz = a => platPos(a).z * 0.95 + ((p.si % 5) - 2) * 0.42, sx = a => (a % 2 ? 1 : -1); if (from >= 0) p.path.push([sx(from) * 6.6, bz(from)], [sx(from) * 3.0, bz(from)]); if (i >= 0) p.path.push([sx(i) * 3.0, bz(i)], [sx(i) * 6.6, bz(i)]);
     } p.path.push(s);
   }
-  /** 当前应有体型：药丸 / 黄金巨人 / 王冠取最大 */
-  sizeOf(p) { return Math.max(p.solo ? 2 : p.crown ? 1.35 : 1, p.giantLeft > 0 ? p.giant : 1, p.goldLeft > 0 ? 2.7 : 1); }
+  /** 当前应有体型：王冠 + 仙女棒累计，黄金巨人保底 */
+  sizeOf(p) { return Math.max(p.solo ? 2 : (p.crown ? 1.35 : 1) + 0.11 * Math.min(10, p.wands || 0), p.goldLeft > 0 ? 2.7 : 1); }
   /** 收到强化礼物时走到安全岛最前排，别埋在人堆里 */
   toFront(p) { if (p.state === 'alive' && p.at < 0 && !p.box) { p.path = [[this.r.f(-1.6, 1.6), 8.6]]; } }
   /** 巨人落地：把旁边的人震得跳起来 */
@@ -57,7 +57,7 @@ export class Players {
   kill(i, gim, delay) {
     let n = 0, slap = 0; for (const p of this.list) { if (p.state !== 'alive' || p.at !== i) continue;
       if (p.shield > 0) { p.shield--; const x = p.pos.x, z = p.pos.z; this.seat(p, this.safe); const s = this.slot(p); p.choice = this.safe; p.path = []; p.fx = { k: 'warp', t: -delay, x, z, s }; continue; }
-      n++; this.free(p); p.sk = undefined; p.state = 'dead'; p.path = []; p.gs = 0; p.streak = 0; const c = platPos(i); p.fx = { k: gim, t: -delay - (gim === 'collapse' ? Math.hypot(p.pos.x - c.x, p.pos.z - c.z) * 0.045 : 0), plat: i, x0: p.pos.x, z0: p.pos.z, r: this.r.f(-1, 1), r2: this.r.f(-1, 1), slap: gim === 'spring' && (p.you || p.crown || slap < 7) ? slap++ : -1 }; p.solo = false; if (p.crown) { p.crown = false; this.debris.burst(p.pos.x, 2.5, p.pos.z, 0xffc933, 26, { speed: 7, s: 0.24, floor: 0, life: 2 }); } }
+      n++; this.free(p); p.sk = undefined; p.state = 'dead'; p.path = []; p.gs = 0; p.streak = 0; const c = platPos(i); p.fx = { k: gim, t: -delay - (gim === 'collapse' ? Math.hypot(p.pos.x - c.x, p.pos.z - c.z) * 0.045 : 0), plat: i, x0: p.pos.x, z0: p.pos.z, r: this.r.f(-1, 1), r2: this.r.f(-1, 1), slap: gim === 'spring' && (p.you || p.crown || slap < 7) ? slap++ : -1 }; p.solo = false; p.wands = 0; if (p.crown) { p.crown = false; this.debris.burst(p.pos.x, 2.5, p.pos.z, 0xffc933, 26, { speed: 7, s: 0.24, floor: 0, life: 2 }); } }
     return n;
   }
   update(t, dt, boxMode) {
@@ -78,7 +78,7 @@ export class Players {
       if (p.box) { const k = outBack(p.box); C.box.push({ ...e, s: e.s * k * 1.08, rz: Math.sin(f * 6) * 0.08 }); } else C.add({ ...e, crown: p.crown }); if (p.shield > 0) this.bubble(p, e, t);
     } C.end();
   }
-  bubble(p, e, t) { const u = t - (p.shieldT || 0); if (u < 0) return; const h = { color: 'cyan', x: e.x, y: 0.08, z: e.z, ry: t * 2, s: e.s * (1 + 0.12 * (p.shield - 1)) }; this.crowd.halo.push(h); if (u > 1.4) return; const k = (1 - seg(u, 1.15, 1.4)) * outBack(clamp(u / 0.35)) * (1 + Math.sin(t * 5 + p.ph) * 0.03); this.crowd.shield.push({ color: 'cyan', x: e.x, y: e.y, z: e.z, s: e.s * k * (0.92 + 0.08 * p.shield), ry: t * 1.5, flash: Math.max(0, 0.8 - u * 2) }); }
+  bubble(p, e, t) { const u = t - (p.shieldT || 0); if (u < 0) return; const h = { color: 'cyan', x: e.x, y: 0.08, z: e.z, ry: t * 2, s: e.s }; this.crowd.halo.push(h); if (u > 1.4) return; const k = (1 - seg(u, 1.15, 1.4)) * outBack(clamp(u / 0.35)) * (1 + Math.sin(t * 5 + p.ph) * 0.03); this.crowd.shield.push({ color: 'cyan', x: e.x, y: e.y, z: e.z, s: e.s * k * (0.92 + 0.08 * p.shield), ry: t * 1.5, flash: Math.max(0, 0.8 - u * 2) }); }
   runFx(p, e, t, dt) {
     const F = p.fx, c = F.plat !== undefined ? platPos(F.plat) : null; F.t += dt; const u = F.t, st = step(t, 15);
     if (F.k === 'fly') { const k = clamp(u / 0.75); p.pos.lerpVectors(F.a, F.b, k); e.x = p.pos.x; e.z = p.pos.z; e.y = arc(k) * 7; p.pos.y = 0; if (u >= 0.75) { p.fx = null; p.box = 0; p.boxed = false; this.debris.burst(p.pos.x, 0.8, p.pos.z, [0xc58a52, 0xb0763f, 0xe6cf9f], 9, { speed: 5, s: 0.32, floor: 0, life: 1.2, flat: 1 }); this.audio.play('pop'); return false; } this.crowd.box.push({ ...e, rx: k * TAU, y: e.y + 0.4 }); return true; }

@@ -21,7 +21,7 @@ export class Hud {
     this.pop = el('pop', mid); const a = el('stat', this.pop), g = el('stat ghosts', this.pop); img('heart', 'red', a); this.alive = el('', a, 'span'); img('ghost', 'cyan', g); this.ghosts = el('', g, 'span');
     this.cnt = LETTERS.map((_, i) => { const d = el('cnt', root); d.style.setProperty('--c', hex(TEAM[i])); return d; });
     this.tags = Array.from({ length: 12 }, () => { const d = el('tag', root); d.hidden = true; return d; });
-    this.big = el('big', root); this.toast = el('toast', root); this.feedEl = el('feed', root); this.pod = el('podium', root); this.title = el('title', root); this.title.innerHTML = '<b>VOXEL</b><b>WATCH!</b>'; this.clock = () => 0; this.gb = el('gifts', root); this.head = el('headline', root); this.qe = el('gqueue', root); this.o = [0, 0]; this.gl = [];
+    this.big = el('big', root); this.toast = el('toast', root); this.feedEl = el('feed', root); this.pod = el('podium', root); this.title = el('title', root); this.title.innerHTML = '<b>VOXEL</b><b>WATCH!</b>'; this.clock = () => 0; this.gb = el('gifts', root); this.menu = el('menu', root); this.cell = Object.fromEntries(Object.entries(GIFTS).map(([k, g]) => { const c = el('slot', this.menu); img(g.icon, g.color, c); img(g.fx, 'red', c).classList.add('fx'); return [k, c]; })); this.head = el('headline', root); this.qe = el('gqueue', root); this.o = [0, 0]; this.gl = [];
   }
   phase(p, d) {
     this.root.dataset.phase = p; this.pip.forEach((e, i) => { e.classList.toggle('on', i < d.round); e.classList.toggle('now', i === d.round - 1); });
@@ -36,17 +36,18 @@ export class Hud {
   lone(ps) { this.flash(ps.length === 1 ? 'SOLO!' : 'LAST ' + ps.length, 'gold'); }
   /** 礼物横幅：同一人连击只刷新数字 */
   gift(name, id, n) {
-    const g = GIFTS[id]; let b = this.gl.find(x => x.k === name + id); if (!b) { const e = el('gift t' + (g.cost >= 199 ? 3 : g.cost >= 19 ? 2 : 1), this.gb); img(g.icon, g.color, e); const w = el('', e); el('', w, 'i').textContent = name; el('', w, 'em').textContent = g.name; b = { k: name + id, e, x: el('', e, 'b') }; this.gl.push(b); while (this.gl.length > 3) this.gl.shift().e.remove(); }
+    const g = GIFTS[id], m = this.cell[id]; m.classList.remove('hit'); void m.offsetWidth; m.classList.add('hit'); let b = this.gl.find(x => x.k === name + id); if (!b) { const e = el('gift t' + (g.cost >= 199 ? 3 : g.cost >= 19 ? 2 : 1), this.gb); img(g.icon, g.color, e); const w = el('', e); el('', w, 'i').textContent = name; el('', w, 'em').textContent = g.name; b = { k: name + id, e, x: el('', e, 'b') }; this.gl.push(b); while (this.gl.length > 2) this.gl.shift().e.remove(); }
     b.x.textContent = '×' + n; b.x.className = ''; void b.x.offsetWidth; b.x.className = 'hit'; b.until = this.clock() + (g.cost >= 199 ? 6 : 3.6);
   }
-  queue(q) { this.qe.replaceChildren(...q.slice(0, 5).map(x => { const i = img(GIFTS[x.id].icon, GIFTS[x.id].color, null); return i; })); }
+  queue(q) { const k = q.slice(0, 5).map(x => x.id).join(); if (k === this.qk) return; this.qk = k; this.qe.replaceChildren(...q.slice(0, 5).map(x => { const i = img(GIFTS[x.id].icon, GIFTS[x.id].color, null); return i; })); }
   headline(name, id) { this.head.replaceChildren(); this.head.className = 'headline'; if (!name) return; img(GIFTS[id].icon, GIFTS[id].color, this.head); el('', this.head, 'span').textContent = name; void this.head.offsetWidth; this.head.className = 'headline go'; }
-  heal(n) { this.flash('+' + n, 'love'); } burst() {}
+  heal(n) { this.flash('+' + n, 'love'); }
   feed(m, c) {
     const e = el('msg' + (m.you ? ' you' : '')); const av = el('av', e); av.style.background = `hsl(${[...m.uniqueId].reduce((a, x) => a * 31 + x.charCodeAt(0) | 0, 7) >>> 0 % 360} 65% 60%)`; const b = el('body', e), n = el('', b, 'i'); n.textContent = m.nickname; const s = el('', b, 'span'); s.textContent = m.comment; if (c >= 0) { s.className = 'vote'; s.style.setProperty('--c', hex(TEAM[c])); }
     this.feedEl.append(e); while (this.feedEl.children.length > 7) this.feedEl.firstChild.remove();
   }
   update(t, dir, players) {
+    this.queue(dir.gifts.pending());
     this.gl = this.gl.filter(b => t < b.until || (b.e.remove(), false));
     const { alive, ghost, c } = players.counts(), set = (e, v) => { if (e.textContent !== v) e.textContent = v; }; set(this.alive, '' + alive); set(this.ghosts, '' + ghost);
     const ch = dir.phase === 'choose', left = ch ? Math.max(0, dir.chooseDur - dir.pt) : 0; set(this.num, ch ? '' + Math.ceil(left) : ''); this.timer.classList.toggle('hot', ch && left <= 3); const n = Math.ceil(left / dir.chooseDur * 12); this.cells.forEach((e, i) => e.classList.toggle('on', i < n));
