@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Rng } from '../src/core/rng.js';
-import { QuizMaster } from '../src/game/ledger.js';
+import { QuizMaster, ROUNDS, tierOf } from '../src/game/ledger.js';
 import { TINTABLE, itemVox } from '../src/vox/items.js';
 import { TINT } from '../src/vox/palette.js';
 import { TEXT } from '../src/levels/text.js';
@@ -14,7 +14,7 @@ test('一场 10 小时直播（1400 关）答案零重复，字母均衡', () =>
   for (const seed of [1, 42, 20261228]) {
     const m = new QuizMaster(new Rng(seed)), seen = new Set(), L = [0, 0, 0, 0], lv = {}; let same = 0, prev = -1;
     for (let i = 0; i < 1400; i++) {
-      const q = m.next((i % 4) + 1); assert.ok(!seen.has(q.key), `重复 ${q.key} @${i}`); seen.add(q.key);
+      const q = m.next(tierOf(Math.floor(i / ROUNDS), i % ROUNDS + 1)); assert.ok(!seen.has(q.key), `重复 ${q.key} @${i}`); seen.add(q.key);
       L[q.correct]++; lv[q.id] = (lv[q.id] || 0) + 1; if (q.correct === prev) same++; prev = q.correct;
       assert.equal(q.options[q.correct], q.right); assert.ok(q.trap >= 0 && q.trap !== q.correct);
     }
@@ -29,7 +29,7 @@ test('每个关卡 400 次：四个选项互不相同，数字为正', () => {
 test('题库容量：每个关卡都有足够多的不同答案，连播 5000 关不靠其他题型顶替', () => {
   for (const id in GEN) { const r = new Rng(3), s = new Set(); for (let i = 0; i < 2500 && s.size < 350; i++) s.add(optionId(GEN[id](r).right)); assert.ok(s.size >= 350, `${id} 只有 ${s.size}`); }
   const m = new QuizMaster(new Rng(9)), pick = m.pickLevel.bind(m), seen = new Set(); let want, swap = 0; m.pickLevel = n => (want = pick(n));
-  for (let i = 0; i < 5000; i++) { const q = m.next((i % 4) + 1); assert.ok(!seen.has(q.key)); seen.add(q.key); if (q.id !== want) swap++; } assert.equal(m.exhausted, 0); assert.equal(swap, 0);
+  for (let i = 0; i < 5000; i++) { const q = m.next(tierOf(Math.floor(i / ROUNDS), i % ROUNDS + 1)); assert.ok(!seen.has(q.key)); seen.add(q.key); if (q.id !== want) swap++; } assert.equal(m.exhausted, 0); assert.equal(swap, 0);
 });
 test('双拼色在每个图标上都看得出来', () => {
   for (const n of TINTABLE) { const c = [...itemVox(n, 'red', 'blue').m.values()].map(v => v.c), a = [...TINT.red], b = [...TINT.blue], x = c.filter(v => a.includes(v)).length, y = c.filter(v => b.includes(v)).length; assert.ok(Math.min(x, y) / (x + y) > 0.2, `${n} ${x}/${y}`); }

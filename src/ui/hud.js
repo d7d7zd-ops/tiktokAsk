@@ -1,4 +1,5 @@
 import { rowsOf } from '../vox/items.js';
+import { ROUNDS } from '../game/ledger.js';
 import { GIFTS } from '../game/gifts.js';
 import { TINT, TEAM, LETTERS } from '../vox/palette.js';
 import { avatar } from './avatar.js';
@@ -21,7 +22,7 @@ const SPOT = { streak: n => [`${n}连对!`, `${n} STREAK!`, '#ff9b2f'], rank: n 
 export class Hud {
   constructor(root, view) {
     this.root = root; this.view = view; const mid = el('mid', root);
-    this.pips = el('pips', mid); this.pip = [0, 1, 2, 3].map(i => { const d = el('pip', this.pips); if (i === 3) d.classList.add('boss'); return d; });
+    this.pips = el('pips', mid); this.pip = Array.from({ length: ROUNDS }, (_, i) => { const d = el('pip', this.pips); if (i === ROUNDS - 1) d.classList.add('boss'); return d; });
     this.timer = el('timer', mid); this.num = el('num', this.timer); this.bar = el('bar', this.timer); this.cells = Array.from({ length: 12 }, () => el('cell', this.bar));
     this.pop = el('pop', mid); const a = el('stat', this.pop), g = el('stat ghosts', this.pop); img('heart', 'red', a); this.alive = el('', a, 'span'); img('ghost', 'cyan', g); this.ghosts = el('', g, 'span');
     this.cnt = LETTERS.map((_, i) => { const d = el('cnt', root); d.style.setProperty('--c', hex(TEAM[i])); return d; });

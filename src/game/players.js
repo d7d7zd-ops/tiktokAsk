@@ -77,14 +77,14 @@ export class Players {
   lockBoxes() { for (const p of this.list) if (p.box && p.state === 'alive') { if (p.choice < 0) { p.box = 0; continue; } this.seat(p, p.choice); const s = this.slot(p); p.path = []; p.fx = { k: 'fly', t: -this.r.f(0, 0.25), a: p.pos.clone(), b: new THREE.Vector3(s[0], 0, s[1]) }; } }
   counts() { const c = [0, 0, 0, 0]; let alive = 0, ghost = 0; for (const p of this.list) { if (p.state === 'alive') { alive++; if (p.at >= 0) c[p.at]++; } else ghost++; } return { c, alive, ghost }; }
   /** 自动答对（神秘空投）：平台被处刑的瞬间接走，飞到正确平台（不消耗命） */
-  lift(p, delay = 0) { const x = p.pos.x, z = p.pos.z; this.seat(p, this.safe); p.choice = this.safe; p.box = 0; p.path = []; p.fx = { k: 'lift', t: -delay, x, z, s: this.slot(p) }; }
+  lift(p, delay = 0) { p.savedQ = this.total; const x = p.pos.x, z = p.pos.z; this.seat(p, this.safe); p.choice = this.safe; p.box = 0; p.path = []; p.fx = { k: 'lift', t: -delay, x, z, s: this.slot(p) }; }
   /** 最后一座错台倒下时，把还没到位的人（没选台的、幽灵）也送过去；幽灵算答对一题 */
-  liftRest() { for (const p of this.list) { if (!(p.pass > 0) || p.at === this.safe && p.choice === this.safe) continue; if (p.state === 'alive') this.lift(p, this.r.f(0, 0.2)); else if (p.state === 'ghost') { p.choice = this.safe; this.seat(p, this.safe); } } }
+  liftRest() { for (const p of this.list) { if (!(p.pass > 0) || p.at === this.safe && p.choice === this.safe) continue; if (p.state === 'alive') this.lift(p, this.r.f(0, 0.2)); else if (p.state === 'ghost') { p.savedQ = this.total; p.choice = this.safe; this.seat(p, this.safe); } } }
   /** 平台处刑：gim 决定死法 */
   kill(i, gim, delay) {
     let n = 0, slap = 0; for (const p of this.list) { if (p.state !== 'alive' || p.at !== i) continue;
       if (p.pass > 0) { this.lift(p, delay); continue; }
-      if (p.shield > 0) { p.shield--; const x = p.pos.x, z = p.pos.z; this.seat(p, this.safe); const s = this.slot(p); p.choice = this.safe; p.path = []; p.fx = { k: 'warp', t: -delay, x, z, s }; continue; }
+      if (p.shield > 0) { p.shield--; p.savedQ = this.total; const x = p.pos.x, z = p.pos.z; this.seat(p, this.safe); const s = this.slot(p); p.choice = this.safe; p.path = []; p.fx = { k: 'warp', t: -delay, x, z, s }; continue; }
       n++; this.free(p); p.sk = undefined; p.state = 'dead'; p.path = []; p.gs = 0; p.streak = 0; const c = platPos(i); p.fx = { k: gim, t: -delay - (gim === 'collapse' ? Math.hypot(p.pos.x - c.x, p.pos.z - c.z) * 0.045 : 0), plat: i, x0: p.pos.x, z0: p.pos.z, r: this.r.f(-1, 1), r2: this.r.f(-1, 1), slap: gim === 'spring' && (p.you || p.crown || slap < 7) ? slap++ : -1 }; p.solo = false; p.wands = 0; if (p.crown) { p.crown = false; this.debris.burst(p.pos.x, 2.5, p.pos.z, 0xffc933, 26, { speed: 7, s: 0.24, floor: 0, life: 2 }); } }
     return n;
   }

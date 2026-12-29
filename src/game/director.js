@@ -1,4 +1,4 @@
-import { QuizMaster } from './ledger.js';
+import { QuizMaster, ROUNDS, tierOf } from './ledger.js';
 import { Rng, fx } from '../core/rng.js';
 import { PLAY } from '../levels/play.js';
 import { TEXT } from '../levels/text.js';
@@ -10,7 +10,7 @@ import { mesh, vmesh } from '../vox/assets.js';
 import { Vox } from '../vox/model.js';
 import { step, outBack, clamp } from '../core/ease.js';
 
-export const ROUNDS = 4;
+export { ROUNDS };
 /** 节奏档位：rule 读题秒数，rate 表演倍速，choose 抢台秒数，hold 揭晓多停留 */
 export const PACE = { slow: { name: '慢', rule: 4.2, rate: 0.7, choose: 18, hold: 2 }, normal: { name: '标准', rule: 3.2, rate: 0.82, choose: 14, hold: 1.2 }, fast: { name: '快', rule: 2.2, rate: 1, choose: 9, hold: 0 } };
 /** 镜头较低、气泡更靠上的关卡，文字条要让开 */
@@ -45,7 +45,7 @@ export class Director {
   }
   /** 读题：幕布关着，先用一句话说清楚要看什么 */
   on_rule(S, A, P, audio) {
-    this.round++; this.total++; P.total = this.total; const q = (this.q = this.quiz.next(this.round, this.force)); this.force = null; this.boxMode = this.round === ROUNDS;
+    this.round++; this.total++; P.total = this.total; const q = (this.q = this.quiz.next((this.tier = tierOf(this.game, this.round)), this.force)); this.force = null; this.boxMode = this.round === ROUNDS;
     this.chooseDur = this.pace.choose; this.replayed = false; this.gifts.onRound(); P.sealed.clear(); this.log.push({ n: this.total, id: q.id, name: q.name, letter: q.correct, key: q.key }); S.clear(); S.setStage(q.set); this.dir = PLAY[q.id](S, q); this.holdCam = { ...this.view.tcTo, ...(S.tiltTo ? { pitch: S.tiltTo + 0.34 } : {}) }; S.bubble(q.ask); S.curtain(0); this.openAt = 0.35; A.bridge(false); audio.play('pop'); S.lvl.visible = false; S.crowd.begin(); S.crowd.end(); this.hud.ask(TEXT[q.id].ask(q), false, HIGH.has(q.id)); A.showHolo(false); A.setOptions(q.options); audio.bgm = 'calm'; if (this.boxMode) { this.hud.double(); audio.play('jackpot'); } for (const p of P.list) { p.choice = -1; p.used = 0; p.happy = p.scared = false; p.box = 0; }
   }
   on_show(S) { S.lvl.visible = true; S.curtain(1); this.live.phase('show', { dur: this.q.dur / this.pace.rate }); }
@@ -55,7 +55,7 @@ export class Director {
   /** 礼物专场：在两关之间插播，结束后接着演下一关 */
   gap(next) { const g = this.round < ROUNDS || next === 'intro' ? this.gifts.take(this.gapN || 0) : null; if (!g) { this.gapN = 0; return this.enter('rule'); } this.gapN = (this.gapN || 0) + 1; this.enter('special'); this.gifts.begin(g); }
   on_special(S, A, P) { A.bridge(false); P.sealed.clear(); }
-  on_choose(S, A, P, audio) { audio.bgm = 'rush'; A.bridge(true); audio.play('bridge'); A.showHolo(true); audio.play('holo'); if (this.q.hold === 'close') S.curtain(0); this.lastTick = 99; this.hideAt = 0.9; this.live.phase('choose', { quiz: this.q, round: this.round, dur: this.chooseDur }); }
+  on_choose(S, A, P, audio) { audio.bgm = 'rush'; A.bridge(true); audio.play('bridge'); A.showHolo(true); audio.play('holo'); if (this.q.hold === 'close') S.curtain(0); this.lastTick = 99; this.hideAt = 0.9; this.live.phase('choose', { quiz: this.q, round: this.tier, dur: this.chooseDur }); }
   on_judge(S, A, P, audio) {
     audio.bgm = 'none'; audio.play('lock'); A.bridge(false); P.lockBoxes(); this.steps = {}; P.safe = this.q.correct; for (const p of P.list) p.pick = p.choice; this.idle = P.list.some(p => p.pick >= 0) ? 0 : (this.idle || 0) + 1; for (const p of A.plats) p.warn = 1; for (const p of P.list) if (p.state === 'alive') p.scared = p.at >= 0;
     // 发呆没选台的人：由安全岛弹去随机错台（防挂机）；这一题才入场、还没来得及选的人不罚
@@ -101,7 +101,7 @@ export class Director {
     p.starT = P.t + 2.6; p.tagT = P.t + 3; if (p.at >= 0) { const c = platPos(p.at); p.path = [[c.x, c.z + 2.4]]; } this.gifts.ring(p.pos.x, p.pos.z, 0xffc53d);
   }
   score() {
-    const { q, players: P } = this; this.star = this.board.settle(P.list.map(p => ({ p, right: p.pick === q.correct, used: p.used || 0, ghost: p.state === 'ghost' })), this.pace.choose, this.round === ROUNDS ? 2 : 1); const hot = P.list.filter(p => (p.streak = this.board.map.get(p.id)?.streak || 0) >= 3).sort((a, b) => b.streak - a.streak).slice(0, 12); for (const p of P.list) p.hot = false; for (const p of hot) p.hot = true; const rk = this.board.ranks(); for (const p of P.list) p.rank = rk.get(p.id) || 0;
+    const { q, players: P } = this; this.star = this.board.settle(P.list.map(p => ({ p, right: p.pick === q.correct, used: p.used || 0, ghost: p.state === 'ghost', saved: p.savedQ === this.total })), this.pace.choose, this.round === ROUNDS ? 2 : 1); const hot = P.list.filter(p => (p.streak = this.board.map.get(p.id)?.streak || 0) >= 3).sort((a, b) => b.streak - a.streak).slice(0, 12); for (const p of P.list) p.hot = false; for (const p of hot) p.hot = true; const rk = this.board.ranks(); for (const p of P.list) p.rank = rk.get(p.id) || 0;
     const win = P.list.filter(p => p.state === 'alive' && p.at === q.correct); for (const p of win) { p.scared = false; p.happy = true; }
     // 幽灵：连对两关复活；若场上已无幸存者，答对一关即可翻盘
     const need = win.length ? 2 : 1; let rev = 0; for (const p of P.list) { if (p.state !== 'ghost') continue; if (p.choice === q.correct) { p.gs++; p.happy = true; if (p.gs >= need) { P.revive(p); rev++; } } else if (p.choice >= 0) p.gs = 0; } if (rev) this.audio.play('revive');

@@ -4,12 +4,12 @@ import { readFileSync } from 'node:fs';
 import { Board, points } from '../src/game/board.js';
 import { GLYPH } from '../src/ui/pixfont.js';
 
-const P = id => ({ id, name: id, skin: 'cat', color: 'red' }), row = (id, right, used = 1, ghost = false) => ({ p: P(id), right, used, ghost });
+const P = id => ({ id, name: id, skin: 'cat', color: 'red' }), row = (id, right, used = 1, ghost = false, saved = false) => ({ p: P(id), right, used, ghost, saved });
 const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) }; };
 
-test('计分：越快越多，连对加分有上限，幽灵固定 50', () => {
+test('计分：越快越多，连对加分有上限', () => {
   assert.equal(points(0, 14, 1), 150); assert.equal(points(14, 14, 1), 100); assert.equal(points(99, 14, 1), 100); assert.ok(points(2, 14, 1) > points(8, 14, 1));
-  assert.equal(points(14, 14, 3), 140); assert.equal(points(14, 14, 50), 200); assert.equal(points(0, 14, 9, true), 50);
+  assert.equal(points(14, 14, 3), 140); assert.equal(points(14, 14, 50), 200);
 });
 test('答错连对清零；本局分每局清零，今日分累计', () => {
   const b = new Board(); b.startGame(); b.settle([row('a', true), row('b', true, 5)], 14); b.settle([row('a', true), row('b', false)], 14); assert.equal(b.map.get('a').streak, 2); assert.equal(b.map.get('b').streak, 0);
@@ -18,8 +18,11 @@ test('答错连对清零；本局分每局清零，今日分累计', () => {
 test('前 4 题不加冕；易主才播登基，间隔至少 4 题，皇冠始终属于第一名', () => {
   const b = new Board(); let n = 0; for (let i = 0; i < 40; i++) { const s = b.settle([row('a', i % 3 !== 0, 1), row('b', i % 3 !== 1, 1)], 14); if (i < 3) assert.equal(b.king, null); else assert.equal(b.king, b.top()[0].id); if (s?.kind === 'king') { assert.ok(i - n >= 4 || !n); n = i; } } assert.ok(n > 0);
 });
-test('最后一题双倍分，幽灵也翻倍', () => {
-  const b = new Board(); b.settle([row('a', true, 14), row('g', true, 0, true)], 14, 2); assert.equal(b.map.get('a').game, 200); assert.equal(b.map.get('g').day, 100);
+test('最后一题双倍分；幽灵答对不得分但连对照涨', () => {
+  const b = new Board(); b.settle([row('a', true, 14), row('g', true, 0, true)], 14, 2); assert.equal(b.map.get('a').game, 200); assert.equal(b.map.get('g').day, 0); assert.equal(b.map.get('g').streak, 1); assert.equal(b.top().length, 1);
+});
+test('答错时有命或空投保着：不得分，连对不断也不涨', () => {
+  const b = new Board(); for (let i = 0; i < 3; i++) b.settle([row('a', true), row('b', true)], 14); const d = b.map.get('a').day; b.settle([row('a', false, 1, false, true), row('b', false)], 14); assert.equal(b.map.get('a').streak, 3); assert.equal(b.map.get('a').day, d); assert.equal(b.map.get('b').streak, 0);
 });
 test('点名会轮换，没人答对时不点名', () => {
   const b = new Board(), ids = Array.from({ length: 30 }, (_, i) => 'u' + i), seen = new Set(); for (let i = 0; i < 30; i++) { const s = b.settle(ids.map((id, k) => row(id, (k * 7 + i * 5) % 3 > 0, 1 + ((k * 3 + i) % 11))), 14); assert.ok(s); seen.add(s.id); } assert.ok(seen.size >= 8, '只点到 ' + seen.size + ' 人');

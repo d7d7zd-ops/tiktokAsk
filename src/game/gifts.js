@@ -11,7 +11,7 @@ import { clamp, lerp, seg, arc, inQ, outQ, outC, outBack, outBounce, step, TAU }
 export const GIFTS = {
   wand: { name: '仙女棒', cost: 1, icon: 'gwand', color: 'pink', fx: 'fxgrow', tip: '我变大一点，10 根变巨人' },
   mirror: { name: '魔法镜', cost: 19, icon: 'gmirror', color: 'purple', fx: 'fxcut', tip: '去掉一个错误答案' },
-  battery: { name: '能量电池', cost: 99, icon: 'gbattery', color: 'cyan', fx: 'fxlife', tip: '我多一条命，可累积，头上多一个天使光圈' },
+  battery: { name: '能量电池', cost: 99, icon: 'gbattery', color: 'cyan', fx: 'fxlife', tip: '我多一条命，答错也不断连对，可累积' },
   heart: { name: '爱的爆炸', cost: 199, icon: 'gheart', color: 'pink', fx: 'fxback', tip: '我多三条命，全场幽灵复活' },
   airdrop: { name: '神秘空投', cost: 520, icon: 'gcrate', color: 'orange', fx: 'fxgold', big: true, tip: '我变黄金巨人，自动答对 5 题，全场蹦迪' },
 };

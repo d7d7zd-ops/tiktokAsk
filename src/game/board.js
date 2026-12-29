@@ -1,9 +1,8 @@
-/** 排行榜：本局榜（每 4 题清零）+ 今日榜（存在开播电脑上，刷新不丢）。
- *  只看本人选的答案：靠命保下来、空投自动答对的题都不给分，礼物买不到名次。 */
+/** 排行榜：本局榜（每局清零）+ 今日榜（存在开播电脑上，刷新不丢）。
+ *  只看本人选的答案：靠命保下来、空投自动答对的题都不给分，但能保住连对。活着答对才有分，幽灵答对只累计连对和复活进度。 */
 const KEY = 'voxelwatch.board.v1', KEEP = 6 * 3600e3, MAX = 3000;
-export const GHOST = 50;
 /** used 为开抢后多少秒最后一次改选，dur 为抢答时长；streak 是算上这一题的连对数 */
-export const points = (used, dur, streak, ghost = false) => ghost ? GHOST : 100 + Math.round(50 * Math.max(0, 1 - used / dur)) + Math.min(100, 20 * Math.max(0, streak - 1));
+export const points = (used, dur, streak) => 100 + Math.round(50 * Math.max(0, 1 - used / dur)) + Math.min(100, 20 * Math.max(0, streak - 1));
 const byDay = (a, b) => b.day - a.day || a.time - b.time || (a.id < b.id ? -1 : 1), byGame = (a, b) => b.game - a.game || a.time - b.time || (a.id < b.id ? -1 : 1);
 
 export class Board {
@@ -24,12 +23,12 @@ export class Board {
   ranks() { return new Map(this.top('day', Infinity).map((e, i) => [e.id, i + 1])); }
   /** 新的一局：本局分清零，记住开局时的名次和分数，局末用来算爬升 */
   startGame() { const r = this.ranks(); this.snap = new Map([...r].map(([id, rank]) => [id, { rank, day: this.map.get(id).day }])); for (const e of this.map.values()) e.game = 0; }
-  /** 结算一题。list: [{p, right, used, ghost, answered}]；mult 为倍数（最后一题双倍）；返回该被全场点名的人，没人答对返回 null */
+  /** 结算一题。list: [{p, right, used, ghost, saved}]，saved 表示这题靠命或空投保下来；mult 为倍数（最后一题双倍）；返回该被全场点名的人，没人答对返回 null */
   settle(list, dur, mult = 1) {
     const before = this.ranks(), old = this.king; this.asked++; const won = [];
-    for (const { p, right, used, ghost } of list) {
-      if (!right) { const e = this.map.get(p.id); if (e) e.streak = 0; continue; }
-      const e = this.entry(p); e.streak++; e.right++; e.time += used; const add = points(used, dur, e.streak, ghost) * mult; e.day += add; e.game += add; won.push({ e, used, ghost, add });
+    for (const { p, right, used, ghost, saved } of list) {
+      if (!right) { if (saved) continue; const e = this.map.get(p.id); if (e) e.streak = 0; continue; }
+      const e = this.entry(p); e.streak++; const add = ghost ? 0 : points(used, dur, e.streak) * mult; if (!ghost) { e.right++; e.time += used; } e.day += add; e.game += add; won.push({ e, used, ghost, add });
     }
     const after = this.ranks(), first = this.top('day', 1)[0]; let crown = null; if (first && first.id !== this.king && this.asked >= 4) { this.king = first.id; if (this.asked - this.lastCrown >= 4) { this.lastCrown = this.asked; crown = { kind: 'king', id: first.id, e: first, old: this.map.get(old) || null }; } }
     this.save(); if (crown) return crown; if (!won.length) return null;
