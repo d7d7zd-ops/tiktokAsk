@@ -7,10 +7,9 @@ import { platPos } from '../world/arena.js';
 import { fx } from '../core/rng.js';
 import { clamp, lerp, seg, arc, inQ, outQ, outC, outBack, outBounce, step, TAU } from '../core/ease.js';
 
-/** 六种礼物，一个礼物只做一件事。fx 是礼物栏里的效果小图；big 会排队，在两关之间插播，不打断答题 */
+/** 五种礼物，一个礼物只做一件事。fx 是礼物栏里的效果小图；big 会排队，在两关之间插播，不打断答题 */
 export const GIFTS = {
   wand: { name: '仙女棒', cost: 1, icon: 'gwand', color: 'pink', fx: 'fxgrow', tip: '我变大一点，10 根变巨人' },
-  pill: { name: '能力药丸', cost: 10, icon: 'gpill', color: 'red', fx: 'fxsafe', tip: '保送本题：不管怎么选，最后都站到正确答案上' },
   mirror: { name: '魔法镜', cost: 19, icon: 'gmirror', color: 'purple', fx: 'fxcut', tip: '去掉一个错误答案' },
   battery: { name: '能量电池', cost: 99, icon: 'gbattery', color: 'cyan', fx: 'fxlife', tip: '我多一条命，可累积，头上多一个天使光圈' },
   heart: { name: '爱的爆炸', cost: 199, icon: 'gheart', color: 'pink', fx: 'fxback', tip: '我多三条命，全场幽灵复活' },
@@ -29,7 +28,7 @@ export class Gifts {
     const id = resolveGift(e); if (!id) return; const { players, dir, hud, audio } = this.G, n = clamp(e.repeatCount | 0 || 1, 1, 999);
     const p = players.map.get(e.uniqueId) || players.join(e.uniqueId, e.nickname, !dir.canJoin(), e.you); p.tagT = players.t + 5;
     const key = p.id + id, c = this.combo.get(key), k = c && players.t - c.t < 6 ? c.n + n : n; this.combo.set(key, { n: k, t: players.t });
-    hud.gift(p.name, id, k); audio.play('gift', { wand: 0, pill: 1, mirror: 2, battery: 3 }[id] ?? 4);
+    hud.gift(p.name, id, k); audio.play('gift', { wand: 0, mirror: 2, battery: 3 }[id] ?? 4);
     if (GIFTS[id].big) { for (let i = 0; i < n; i++) this.queue.push({ id, uid: p.id, name: p.name, skin: p.skin, color: p.color }); }
     else if (id === 'wand') this.wand(p, k, n);
     else for (let i = 0; i < n; i++) this.wait.push({ id, uid: p.id });
@@ -68,12 +67,6 @@ export class Gifts {
     for (let i = 0; i < 9; i++) { const x = fx.f(-15, 15), z = fx.f(-6, 9), c = TINT[fx.pick(COLORS)]; let shot = false; this.anim(i * 0.16 + 1.1, (t, dt) => { const u = t - i * 0.16; if (u <= 0) return; if (u < 0.6) { if (Math.random() < dt * 60) sparks.emit(x, u / 0.6 * 8, z, 0xffe28a, { s: 0.2, life: 0.3, g: 0 }); } else if (!shot) { shot = true; audio.play('firework'); for (let k = 0; k < 34; k++) { const a = k / 34 * TAU, r = k % 2 ? 8 : 5; sparks.emit(x, 8, z, c[k % 3], { s: 0.26, life: 1.1, g: -6, drag: 1.6, v: [Math.cos(a) * r, Math.sin(a) * r * 0.8 + 2, Math.sin(a) * r * 0.5] }); } } }); }
   }
   ring(x, z, c, r = 7, n = 34) { const { sparks } = this.G; for (let i = 0; i < n; i++) { const a = i / n * TAU; sparks.emit(x + Math.cos(a) * 0.8, 0.35, z + Math.sin(a) * 0.8, c, { s: 0.32, life: 0.5, g: 0, drag: 2.4, v: [Math.cos(a) * r * 2.6, 0.4, Math.sin(a) * r * 2.6] }); } }
-  // ———————— 10 钻 能力药丸：保送 ————————
-  /** 收到就生效；真正接走要等处刑那一刻（players.kill / lift），提前走会泄露答案 */
-  pill(p) {
-    const { sparks, audio } = this.G, m = this.icon('pill', 1.8); let ate = false; p.pass = (p.pass || 0) + 1; p.passT = this.G.players.t + 0.5;
-    this.anim(0.5, t => { const o = this.at(p), k = t / 0.5; m.position.set(o.x, lerp(12, o.y + 2.2, inQ(k)), o.z); m.rotation.z = t * 11; if (k >= 1 && !ate) { ate = true; audio.play('grow'); p.bump = 1.2; sparks.burst(o.x, o.y + 2.4, o.z, [0x5fe08a, 0xffffff, 0xffe28a], 22, { speed: 6, s: 0.22 }); } }, [m]);
-  }
   // ———————— 19 钻 魔法镜 ————————
   /** 每题最多碎两座冷门错误台（留下正确项和迷惑项），多出来的镜子留到下一题 */
   mirror() {

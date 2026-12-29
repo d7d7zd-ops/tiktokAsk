@@ -76,13 +76,11 @@ const I = {
   fxlife: `..yyy............|.y...y...........|..yyy............|.................|.eeeee........w..|.ekeke....w..ww..|.eeeee...www..w..|.eeeee....w...w..|bbbbbbb......www.|bbbbbbb..........|ebbbbbe..........|.bb.bb...........|.kk.kk...........`,
   fxback: `rr.rr.......www..|rprrr...w.....w..|rrrrr..www..www..|.rrr....w.....w..|..r.........www..|.................|.................|..lll...w...eee..|.lllll..ww..kek..|.lklkl..www.eee..|.lllll..ww..bbb..|.l.l.l..w...b.b..|.................`,
   fxgold: `.................|.y.y.y...........|.yyyyy...........|.yyyyy...........|.yyyyy.........g.|.ykyky........gg.|.yyyyy...g...gg..|.yyyyy...gg.gg...|ooooooo...ggg....|ooooooo....g.....|yoooooy..........|.oo.oo...........|.kk.kk...........`,
-  fxsafe: `.................|...............g.|..............gg.|.........g...gg..|.........gg.gg...|.....w....ggg....|eee..ww....g.....|kek..www.........|eee..ww..........|rrr..w..ggggggggg|r.r.....hhhhhhhhh|.................`,
-  gpill: `...........|.......111.|......13311|.....133111|....1311112|...w111112.|..wwww112..|.wwwwww2...|.wwwwwl....|.wwwwl.....|..lll......`,
   gcrate: `...rrwrr...|.rrrwwwrrr.|rrrwwwwwrrr|r..w...w..r|.d..d.d..d.|..d.....d..|.yyyyyyyyy.|.y11www11y.|.y1111w11y.|.y111w111y.|.y1111111y.|.y111w111y.|.yyyyyyyyy.`,
   beaker: `llllllll...|.l.....l...|.lk....l...|.l.....l...|.lkk...l...|.l11111l...|.lk1111l...|.l11111l...|.lkk111l...|.l11111l...|.lllllll...`,
   one: `....yyy....|...yyyy....|..yyyyy....|....yyy....|....yyy....|....yyy....|....yyy....|....yyy....|..yyyyyyy..|..ooooooo..`,
 };
-const FIXED = new Set(['sword', 'bone', 'fishbone', 'hammer', 'axe', 'drumstick', 'candle', 'bomb', 'cross', 'check', 'fist', 'swap', 'ball', 'scale', 'down', 'eye', 'chest', 'one', 'beaker', 'bombc', 'gwand', 'gmirror', 'gbattery', 'gheart', 'gmic', 'gcrate', 'fxgrow', 'fxsafe', 'gpill', 'fxcut', 'fxlife', 'fxback', 'fxgold']);
+const FIXED = new Set(['sword', 'bone', 'fishbone', 'hammer', 'axe', 'drumstick', 'candle', 'bomb', 'cross', 'check', 'fist', 'swap', 'ball', 'scale', 'down', 'eye', 'chest', 'one', 'beaker', 'bombc', 'gwand', 'gmirror', 'gbattery', 'gheart', 'gmic', 'gcrate', 'fxgrow', 'fxcut', 'fxlife', 'fxback', 'fxgold']);
 export const TINTABLE = Object.keys(I).filter(k => !FIXED.has(k));
 export const FRUITS = ['apple', 'pear', 'strawberry', 'melon', 'carrot', 'mushroom', 'grape', 'cake', 'donut'];
 export const HELD = ['sword', 'bone', 'fishbone', 'hammer', 'axe', 'drumstick', 'candle', 'mug', 'potion', 'book', 'key', 'flag', 'umbrella', 'flower', 'shield', 'duck', 'balloon', 'lollipop', 'bell', 'fish', 'carrot', 'icecream', 'moon', 'cactus'];
