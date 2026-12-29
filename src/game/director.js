@@ -103,8 +103,8 @@ export class Director {
   score() {
     const { q, players: P } = this; this.star = this.board.settle(P.list.map(p => ({ p, right: p.pick === q.correct, used: p.used || 0, ghost: p.state === 'ghost', saved: p.savedQ === this.total })), this.pace.choose, this.round === ROUNDS ? 2 : 1); const hot = P.list.filter(p => (p.streak = this.board.map.get(p.id)?.streak || 0) >= 3).sort((a, b) => b.streak - a.streak).slice(0, 12); for (const p of P.list) p.hot = false; for (const p of hot) p.hot = true; const rk = this.board.ranks(); for (const p of P.list) p.rank = rk.get(p.id) || 0;
     const win = P.list.filter(p => p.state === 'alive' && p.at === q.correct); for (const p of win) { p.scared = false; p.happy = true; }
-    // 幽灵：连对两关复活；若场上已无幸存者，答对一关即可翻盘
-    const need = win.length ? 2 : 1; let rev = 0; for (const p of P.list) { if (p.state !== 'ghost') continue; if (p.choice === q.correct) { p.gs++; p.happy = true; if (p.gs >= need) { P.revive(p); rev++; } } else if (p.choice >= 0) p.gs = 0; } if (rev) this.audio.play('revive');
+    // 幽灵：本局累计答对两题复活，答错不清零；若场上已无幸存者，答对一关即可翻盘
+    const need = win.length ? 2 : 1; let rev = 0; for (const p of P.list) { if (p.state !== 'ghost') continue; if (p.choice === q.correct) { p.gs++; p.happy = true; if (p.gs >= need) { P.revive(p); rev++; } } } if (rev) this.audio.play('revive');
     if (win.length > 0 && win.length <= 3) { for (const p of win) p.solo = true; this.audio.play('win'); this.hud.lone(win); } this.hud.result(this.dead, win.length, rev);
   }
 }
