@@ -5,6 +5,7 @@ import { QuizMaster } from '../src/game/ledger.js';
 import { TINTABLE, itemVox } from '../src/vox/items.js';
 import { TINT } from '../src/vox/palette.js';
 import { TEXT } from '../src/levels/text.js';
+import { parseChoice } from '../src/game/live.js';
 import { GEN, META, optionId } from '../src/levels/gen.js';
 
 test('一场 10 小时直播（1400 关）答案零重复，字母均衡', () => {
@@ -33,4 +34,8 @@ test('双拼色在每个图标上都看得出来', () => {
 });
 test('每个关卡都有中英文提问和解释，且不含答案数字以外的空洞占位', () => {
   for (const id in GEN) { const r = new Rng(5); for (let i = 0; i < 60; i++) { const q = GEN[id](r); for (const k of ['ask', 'why']) { const t = TEXT[id][k](q); assert.equal(t.length, 2, id); for (const s of t) { assert.ok(s && !/undefined|NaN|null/.test(s), id + s); if (k === 'ask' && q.right.k === 'num') assert.ok(!/\d/.test(s), id + ' 提问泄露数字'); } assert.ok([...t[0]].length <= 24, t[0]); } } }
+});
+test('弹幕只认单个 A-D，大小写都行', () => {
+  assert.deepEqual(['A', 'B', 'C', 'D', 'a', 'b', 'c', 'd', ' b '].map(parseChoice), [0, 1, 2, 3, 0, 1, 2, 3, 1]);
+  for (const x of ['1', '4', '5', 'aaa', 'AB', 'b!', 'ａ', 'E', '选A', '', undefined]) assert.equal(parseChoice(x), -1, String(x));
 });

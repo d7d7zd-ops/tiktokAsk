@@ -13,11 +13,9 @@ export class LiveSource {
   on(e, f) { (this.h[e] ||= []).push(f); return this; }
   emit(e, d) { for (const f of this.h[e] || []) f(d); }
 }
-/** 弹幕 → 台号(0..3) 或 -1。支持 A/a/Ａ/1/１、"AAAA"、"a!" 等 */
+/** 弹幕 → 台号(0..3) 或 -1。只认单个字母 A/B/C/D，大小写都行（首尾空格忽略） */
 export function parseChoice(txt) {
-  const s = txt.normalize('NFKC').trim().toUpperCase().replace(/[\s!！~.。?？]+$/u, '');
-  if (!/^([A-D])\1*$|^([1-4])\2*$/.test(s)) return -1;
-  const c = s[0]; return c >= 'A' ? c.charCodeAt(0) - 65 : +c - 1;
+  const s = String(txt ?? '').trim(); return /^[A-Da-d]$/.test(s) ? s.toUpperCase().charCodeAt(0) - 65 : -1;
 }
 const NAMES = 'Mika_07,luna.moon,小鱼干,Tomás,ayşe♡,NoobKing,Priya✨,ジュン,민지쓰,Omar.K,chloe_x,BigBen,阿柴不柴,Sofía,Кот Борис,pixelpapa,Yuki,Diego99,Nana🍌,Kwame,lil.toast,Hana하나,Marek,Zoë,熊猫快跑,Ravi,ElenaP,sk8rboi,Ngọc,Jules,mochi_mo,Big Tony,Aïcha,Leo🦁,可乐加冰,Fatima,Oskar,Bruna,タコ焼き,Ivy,Sam_the_ham,Lucía,Viktor,peach.y,Dante,小猪佩奇迷,Amara,Finn,Kaia,Jin,wafflz,Nico,Dilan,Rosa,TurboSnail,Emre,Lina,ghostpepper,Mateo,Suki,Bao,Olga,cactusjack_,Theo,Yara,Kim진,Pablo,sunnyside,Ines,Duc,Marta,koala.kev,Anders,Noor,ミカン,Gus,Elif,Paolo,DJ Bun,Tara'.split(',');
 const TALK = { show: ['👀', 'wait what', '看仔细了', 'lol', 'ez', '???', 'that one is sus', 'ㅋㅋㅋ', '哈哈哈', 'ojo 👁️', 'なにこれw', 'omg'], choose: ['trust me', '跟我走!', 'nooo', 'vamos', '别信他', '100% sure', '大丈夫?', 'uhh'], dead: ['NOOOO', '💀💀', '我瞎了', 'jajaja', 'RIP me', '草', '억울해', 'I KNEW IT', 'rigged 😭', 'mds'], win: ['EZ 😎', 'LETS GOO', '眼神好!', 'gg', 'やった', '👑👑👑'] };
@@ -38,11 +36,11 @@ export class MockLive extends LiveSource {
     if (p !== 'choose') return; this.chatter('choose', 4, 7);
     const { quiz, round, dur } = d, base = [0, 0.7, 0.62, 0.56, 0.52][round], cold = [0, 1, 2, 3].filter(i => i !== quiz.correct && i !== quiz.trap);
     // 每题“难度手感”抖动：偶尔几乎全军覆没，制造独狼时刻
-    const mood = r.chance(0.09) ? -0.42 : r.f(-0.14, 0.16), letters = ['ABCD', 'abcd', '1234'];
+    const mood = r.chance(0.09) ? -0.42 : r.f(-0.14, 0.16), letters = ['ABCD', 'abcd'];
     this.pick = v => { const x = r.next(), p = Math.min(0.95, Math.max(0.03, base + mood + (v.skill - 0.6) * 0.6)); return x < p ? quiz.correct : x < p + (1 - p) * 0.72 ? quiz.trap : r.pick(cold); };
     for (const v of this.v) {
       if (r.chance(0.04)) continue; const pick = () => this.pick(v);
-      const fmt = i => { const s = letters[v.uniqueId.length % 3 === 0 ? 2 : v.skill > 0.6 ? 0 : 1][i]; return r.chance(0.12) ? s.repeat(3) : s; }, a = pick(), t0 = 0.25 + r.next() ** 1.5 * (dur - 3.2);
+      const fmt = i => { return letters[v.skill > 0.6 ? 0 : 1][i]; }, a = pick(), t0 = 0.25 + r.next() ** 1.5 * (dur - 3.2);
       this.say(v, fmt(a), t0); if (r.chance(0.16)) { let b = r.chance(0.5) ? pick() : r.i(0, 3); if (b === a) b = (a + 1 + r.i(0, 2)) % 4; this.say(v, fmt(b), dur - r.f(0.9, 3)); }
     }
   }

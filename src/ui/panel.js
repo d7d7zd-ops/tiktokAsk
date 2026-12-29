@@ -9,7 +9,7 @@ export function buildPanel(root, G) {
   <header><h1>Voxel Watch!</h1><p>方块大眼萌 · 主播控制台</p></header>
   <section><h2>发一条弹幕试试</h2>
     <div class="abcd">${LETTERS.map((l, i) => `<button type="button" data-say="${l}" style="--c:#${TEAM[i].toString(16)}">${l}</button>`).join('')}</div>
-    <form id="chatform"><label class="sr" for="chatin">弹幕内容</label><input id="chatin" maxlength="40" autocomplete="off" placeholder="输入 A / B / C / D 或 1–4"><button>发送</button></form>
+    <form id="chatform"><label class="sr" for="chatin">弹幕内容</label><input id="chatin" maxlength="40" autocomplete="off" placeholder="输入 A / B / C / D，大小写都行"><button>发送</button></form>
     <p class="hint">你的小人头顶有白色名牌。键盘 A B C D 也可以。</p></section>
   <section><h2>节奏与文字</h2><label class="row" for="pc"><span>游戏节奏</span></label><select id="pc">${Object.entries(PACE).map(([k, p]) => `<option value="${k}">${p.name}（抢答 ${p.choose} 秒）</option>`).join('')}</select>
     <label class="row" for="lg2"><span>题目文字</span></label><select id="lg2"><option value="both">中文 + English</option><option value="zh">中文</option><option value="en">English</option></select>
