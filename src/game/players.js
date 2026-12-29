@@ -30,7 +30,7 @@ export class Players {
   /** 随时可以直接上场；只有本局已经死过、退出又回来的人仍是幽灵（有命的除外） */
   join(uid, name, you = false) {
     let p = this.map.get(uid); if (p) return p; const r = this.r, old = this.bank.get(uid) || this.board?.look(uid), ghost = old?.died === this.game && !(old.shield > 0); this.bank.delete(uid);
-    p = { id: uid, name, you, skin: r.pick(SKINS), color: r.pick(COLORS), choice: -1, at: -1, state: ghost ? 'ghost' : 'alive', gs: 0, wins: 0, crown: false, big: 1, ph: r.f(0, 6), sp: r.f(8.5, 11.5), pos: new THREE.Vector3(r.f(-2.4, 2.4), 9, r.f(-6, 6)), path: [], ry: 0, spawn: 0, box: 0, fx: null, talk: 0, last: 0, act: 0, ...old, born: this.total };
+    p = { id: uid, name, you, skin: r.pick(SKINS), color: r.pick(COLORS), choice: -1, at: -1, state: ghost ? 'ghost' : 'alive', gs: 0, wins: 0, crown: 0, rank: this.board?.rk.get(uid) || 0, big: 1, ph: r.f(0, 6), sp: r.f(8.5, 11.5), pos: new THREE.Vector3(r.f(-2.4, 2.4), 9, r.f(-6, 6)), path: [], ry: 0, spawn: 0, box: 0, fx: null, talk: 0, last: 0, act: 0, ...old, born: this.total };
     this.map.set(uid, p); this.list.push(p); this.seat(p, -1); const s = this.slot(p); p.pos.x = s[0]; p.pos.z = s[1]; return p;
   }
   /** 清理长时间没动作的人；命、形象和战绩存着，回来发一个字母就恢复 */
@@ -64,7 +64,7 @@ export class Players {
     } p.path.push(s);
   }
   /** 当前应有体型：王冠 + 仙女棒累计，黄金巨人保底 */
-  sizeOf(p) { return (p.starT > this.t ? 1 : this.crowdScale(p)) * Math.max(p.starT > this.t ? 2.5 : 0, p.solo ? 2 : (p.crown ? 1.35 : 1) + 0.11 * Math.min(10, p.wands || 0), p.goldLeft > 0 ? 2.7 : 1); }
+  sizeOf(p) { return (p.starT > this.t ? 1 : this.crowdScale(p)) * Math.max(p.starT > this.t ? 2.5 : 0, p.solo ? 2 : [1, 1.4, 1.3, 1.2][p.crown || 0] + 0.11 * Math.min(10, p.wands || 0), p.goldLeft > 0 ? 2.7 : 1); }
   /** 收到强化礼物时走到安全岛最前排，别埋在人堆里 */
   toFront(p) { if (p.state === 'alive' && p.at < 0 && !p.box) { p.path = [[this.r.f(-1.6, 1.6), 8.6]]; } }
   /** 巨人落地：把旁边的人震得跳起来 */
@@ -91,7 +91,7 @@ export class Players {
   update(t, dt, boxMode) {
     this.t = t; this.pack(); this.boxK = boxMode ? Math.max(0.36, Math.min(1, Math.sqrt(70 / Math.max(1, this.occ.c.size)))) : 1; const C = this.crowd, st = step(t, 14); C.begin(this.list.length <= 250);
     for (const p of this.list) {
-      p.crown = p.id === this.board?.king && p.state === 'alive'; if (p.hot && p.state === 'alive' && !p.box && Math.random() < dt * 16) this.sparks.emit(p.pos.x + this.r.f(-0.5, 0.5) * (p.size || 1), 0.2, p.pos.z + 0.3, HOT[Math.floor(Math.random() * 3)], { s: 0.24, life: 0.5, g: 5, v: [0, 1.6, 0] });
+      p.crown = p.rank > 0 && p.rank <= 3 ? p.rank : 0; if (p.crown === 1 && p.state === 'alive' && !p.box && Math.random() < dt * 5) this.sparks.emit(p.pos.x + this.r.f(-0.5, 0.5) * (p.bs || 1), 2.4 * (p.bs || 1), p.pos.z + 0.4, 0xffe28a, { s: 0.13, life: 0.6, g: -1, v: [0, 0.8, 0] }); if (p.hot && p.state === 'alive' && !p.box && Math.random() < dt * 16) this.sparks.emit(p.pos.x + this.r.f(-0.5, 0.5) * (p.size || 1), 0.2, p.pos.z + 0.3, HOT[Math.floor(Math.random() * 3)], { s: 0.24, life: 0.5, g: 5, v: [0, 1.6, 0] });
       p.spawn += dt; p.pop = Math.max(0, (p.pop || 0) - dt * 3); const e = { skin: p.skin, color: p.color, x: p.pos.x, y: 0, z: p.pos.z, ry: p.ry, rx: -0.26, s: 0, al: 0, ar: 0, leg: 0 }, B = (p.bs = p.size = p.grow == null ? damp(p.size ?? 1, this.sizeOf(p), 7, dt) : p.size); e.s = 1.06 * B; if (p.goldLeft > 0) e.flash = -0.92; p.bump = Math.max(0, (p.bump || 0) - dt * 2.4); if (p.sparkle > t && Math.random() < dt * 14) this.sparks.emit(p.pos.x + this.r.f(-0.6, 0.6), 1.2 * B + this.r.f(0, 1), p.pos.z + 0.4, this.r.pick([0xffe28a, 0xffffff, 0xff8fbc]), { s: 0.15, life: 0.7, g: -3, v: [0, 1.6, 0] }); if (p.goldLeft > 0 && Math.random() < dt * 9) this.sparks.emit(p.pos.x + this.r.f(-1, 1), this.r.f(0.5, 4), p.pos.z + 0.8, 0xffe28a, { s: 0.16, life: 0.6, g: 1 });
       if (p.state === 'ghost') { this.ghost(p, t, dt); continue; } if (p.fx && this.runFx(p, e, t, dt)) continue;
       // 行走
@@ -110,7 +110,7 @@ export class Players {
   /** 头顶标记：一条命一个天使光圈（最多叠 5 个，准确数字在名牌上），空投的自动答对是绿色对勾 */
   badges(p, e, t) {
     p.bh = 0; const n = Math.min(5, p.shield || 0), pass = p.pass > 0 && t > (p.passT || 0); if (!n && !pass) return;
-    const top = CROWN_Y[p.skin] * e.s * (e.sy || 1) + (p.crown && !p.box ? 0.85 * e.s : 0) + 0.3 * e.s, tz = Math.sin(e.rx || 0), at = h => ({ color: 'yellow', x: e.x, y: e.y + h, z: e.z + tz * h });
+    const top = CROWN_Y[p.skin] * e.s * (e.sy || 1) + (p.crown && !p.box ? [0, 1.1, 0.8, 0.5][p.crown] * e.s : 0) + 0.3 * e.s, tz = Math.sin(e.rx || 0), at = h => ({ color: 'yellow', x: e.x, y: e.y + h, z: e.z + tz * h });
     p.bh = n * 0.6 * e.s + (pass ? 1.3 * Math.min(1.5, e.s) : 0) + 0.4;
     if (n && t > (p.shieldT || 0)) { const k = outBack(clamp((t - (p.shieldT || 0)) / 0.4)); for (let i = 0; i < n; i++) this.crowd.halo.push({ ...at(top + i * 0.6 * e.s + Math.sin(t * 3 + p.ph) * 0.05), rx: -0.12, ry: t * 1.5 + i, s: e.s * k }); this.bubble(p, e, t); }
     if (pass) this.crowd.tick.push({ ...at(top + n * 0.6 * e.s + 0.1 + Math.abs(Math.sin(t * 3 + p.ph)) * 0.15), ry: Math.sin(t * 2) * 0.5, s: Math.min(1.5, e.s) * outBack(clamp((t - (p.passT || 0)) / 0.35)) });
@@ -148,7 +148,8 @@ export class Players {
   }
   ghost(p, t, dt) { p.bump = Math.max(0, (p.bump || 0) - dt * 2.4); if (p.sparkle > t && Math.random() < dt * 12) this.sparks.emit(p.pos.x + this.r.f(-0.6, 0.6), (p.gy || 2) + 0.8, p.pos.z, 0xffe28a, { s: 0.15, life: 0.6, g: -3 });
     const s = this.slot(p); p.gt = (p.gt || 0) + dt; p.pos.x = damp(p.pos.x, s[0], 3.2, dt); p.pos.z = damp(p.pos.z, s[1], 3.2, dt); p.gy = damp(p.gy ?? 3, 2.4 + (p.si % 5) * 0.4, 2.6, dt); const b = step(t, 16), j = p.happy || this.dance ? Math.abs(Math.sin(b * 6.7 + p.ph)) * 0.9 : p.bump; p.hy = p.gy - 0.6;
-    this.crowd.ghost.push({ color: p.color, x: p.pos.x + Math.sin(t * 1.2 + p.ph) * 0.2, y: p.gy + Math.sin(t * 2.2 + p.ph) * 0.22 + j - 0.6, z: p.pos.z, s: 0.92 * Math.min(1.8, p.size = this.sizeOf(p)) * outBack(clamp(p.gt / 0.4)) * (1 + p.pop * 0.3), ry: Math.sin(t * 0.8 + p.ph) * 0.5, rx: -0.3, flash: p.gs > 0 ? 0.35 + 0.3 * Math.sin(t * 8) : 0 });
+    const e = { color: p.color, x: p.pos.x + Math.sin(t * 1.2 + p.ph) * 0.2, y: p.gy + Math.sin(t * 2.2 + p.ph) * 0.22 + j - 0.6, z: p.pos.z, s: 0.92 * Math.min(1.8, p.size = this.sizeOf(p)) * outBack(clamp(p.gt / 0.4)) * (1 + p.pop * 0.3), ry: Math.sin(t * 0.8 + p.ph) * 0.5, rx: -0.3, flash: p.gs > 0 ? 0.35 + 0.3 * Math.sin(t * 8) : 0 };
+    this.crowd.ghost.push(e); if (p.crown) this.crowd.addCrown({ ...e, flash: 0, crown: p.crown });
     if (p.gs > 0 && Math.random() < dt * 5) this.sparks.emit(p.pos.x, p.gy + 0.3, p.pos.z, 0xffe28a, { s: 0.12, life: 0.7, g: -2, v: [0, 1.5, 0] });
   }
   revive(p) { this.free(p); p.sk = undefined; p.state = 'alive'; p.gs = 0; p.revived = true; this.seat(p, p.choice); const s = this.slot(p); p.pos.set(s[0], 0, s[1]); p.fx = { k: 'revive', t: 0 }; p.spawn = 9; for (const b of skinBricks(p.skin, p.color)) this.debris.emit(s[0] + b.x * 7, b.y + 1 + Math.abs(b.x) * 3, s[1] + b.z * 7, b.c, { s: 0.24, life: 0.42, g: 0, spin: 14, v: [-b.x * 15, -Math.abs(b.x) * 6, -b.z * 15] }); this.sparks.burst(s[0], 1.5, s[1], [0xffe28a, 0xffc933], 18, { speed: 5, s: 0.2, g: -4 }); }

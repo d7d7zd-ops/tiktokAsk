@@ -81,7 +81,7 @@ export class Hud {
     this.feedEl.append(e); while (this.feedEl.children.length > 7) this.feedEl.firstChild.remove();
   }
   /** 头顶（名牌位置）的屏幕坐标，0~1 */
-  headAt(p, o) { this.view.project(p.pos.x, (p.state === 'ghost' ? p.gy + 1.2 : ((p.bs || 1) > 1.5 ? 3.1 : 2.25) * (p.bs || 1) + (p.crown ? 0.8 * (p.bs || 1) : 0) + (p.shield > 0 || p.pass > 0 ? p.bh || 0 : 0)) + 0.3, p.pos.z - ((p.bs || 1) > 1.5 ? 0.6 * p.bs : 0), o); }
+  headAt(p, o) { this.view.project(p.pos.x, (p.state === 'ghost' ? p.gy + 1.2 + (p.crown ? 3.1 : 0) : ((p.bs || 1) > 1.5 ? 3.1 : 2.25) * (p.bs || 1) + (p.crown ? [0, 2.2, 1.8, 1.4][p.crown] * (p.bs || 1) : 0) + (p.shield > 0 || p.pass > 0 ? p.bh || 0 : 0)) + 0.3, p.pos.z - ((p.bs || 1) > 1.5 ? 0.6 * p.bs : 0), o); }
   update(t, dir, players) {
     this.queue(dir.gifts.pending()); const lk = dir.likes, w = Math.floor(lk.n / lk.goal * 40) * 2.5; if (w !== this.lw) { this.lw = w; this.lf.style.width = w + '%'; } const st = lk.stock ? '×' + lk.stock : ''; if (this.ls.textContent !== st) this.ls.textContent = st;
     if (this.lo) { const n = '' + players.list.length; if (this.lnn.textContent !== n) { this.lnn.textContent = n; this.ln.classList.remove('hit'); void this.ln.offsetWidth; this.ln.classList.add('hit'); } const k = dir.board.map.get(dir.board.king), kt = k ? (this.lang === 'en' ? 'Top today: ' : '今日第一：') + k.name : ''; if (this.lk.textContent !== kt) this.lk.textContent = kt; }
@@ -92,7 +92,7 @@ export class Hud {
     const W = this.view.w, H = this.view.h, o = this.o, at = (e, x, y) => { e.style.transform = `translate(${(x * W).toFixed(1)}px,${(y * H).toFixed(1)}px) translate(-50%,-50%)`; };
     this.cnt.forEach((e, i) => { const p = platPos(i), v = ['choose', 'replay', 'judge'].includes(dir.phase) ? c[i] : 0, on = v > 0 && dir.arena.plats[i].alive && !(dir.boxMode && dir.phase !== 'judge'); e.classList.toggle('on', on); if (!on) return; set(e, '' + v); this.view.project(p.x + (i % 2 ? -1 : 1) * 4.6, 0, p.z + PLAT.d / 2 + 0.2, o); at(e, o[0], o[1]); });
     // 名牌：自己、戴皇冠的、刚发弹幕的
-    const L = []; if (dir.phase !== 'podium' && dir.phase !== 'intro') { for (const p of players.list) if (p.state !== 'dead' && (p.you || p.id === dir.board.king || (p.rank > 0 && p.rank <= 3) || p.pop > 0 || p.tagT > players.t)) L.push(p); L.sort((a, b) => b.you - a.you || b.crown - a.crown || b.pop - a.pop); }
-    this.tags.forEach((e, i) => { const p = L[i]; e.hidden = !p; if (!p) return; set(e.b, (p.rank > 0 && p.rank <= 10 ? '#' + p.rank + ' ' : '') + (p.shield > 0 ? '♥' + p.shield + ' ' : '') + (p.pass > 0 ? '✓' + p.pass + ' ' : '') + (p.state === 'ghost' && p.gs > 0 ? p.gs + '/2 ' : '')); set(e.s, p.name); e.classList.toggle('you', p.you); e.classList.toggle('king', p.id === dir.board.king); this.headAt(p, o); at(e, Math.min(0.9, Math.max(0.1, o[0])), Math.max(0.505, o[1])); });
+    const L = []; if (dir.phase !== 'podium' && dir.phase !== 'intro') { for (const p of players.list) if (p.state !== 'dead' && (p.you || p.id === dir.board.king || (p.rank > 0 && p.rank <= 3) || p.pop > 0 || p.tagT > players.t)) L.push(p); L.sort((a, b) => b.you - a.you || (a.crown || 9) - (b.crown || 9) || b.pop - a.pop); }
+    this.tags.forEach((e, i) => { const p = L[i]; e.hidden = !p; if (!p) return; set(e.b, (p.rank > 0 && p.rank <= 10 ? '#' + p.rank + ' ' : '') + (p.shield > 0 ? '♥' + p.shield + ' ' : '') + (p.pass > 0 ? '✓' + p.pass + ' ' : '') + (p.state === 'ghost' && p.gs > 0 ? p.gs + '/2 ' : '')); set(e.s, p.name); e.classList.toggle('you', p.you); for (const n of [1, 2, 3]) e.classList.toggle('k' + n, p.crown === n); this.headAt(p, o); at(e, Math.min(0.9, Math.max(0.1, o[0])), Math.max(0.505, o[1])); });
   }
 }

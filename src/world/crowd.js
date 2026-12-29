@@ -46,14 +46,31 @@ const boxGeo = () => {
   for (const [x, p] of [[-3, 1], [1, 2]]) v.box(x, 0, -2, 2, 2, 4, 0x3d3350, { p });
   return v.geo({ s: S, anchor: [0, 0, 0] });
 };
-const crownGeo = () => {
-  const v = new Vox(), g = 0xffc933;
-  v.box(-4, 0, -4, 8, 3, 8, g, { g: 0.12 }).cut(-3, 1, -3, 6, 2, 6).box(-3, 0, -3, 6, 1, 6, 0xd63a55);
-  for (const x of [-4, -1, 3]) for (const z of [-4, 3]) v.box(x, 3, z, x === -1 ? 2 : 1, 2, 1, g, { g: 0.12 });
-  for (const z of [-1]) v.box(-4, 3, z, 1, 2, 2, g).box(3, 3, z, 1, 2, 2, g);
-  v.box(-1, 1, 3, 2, 1, 1, 0xff4d6d, { g: 0.6 }).set(-3, 1, 3, 0x4ad9ff, { g: 0.6 }).set(2, 1, 3, 0x4ad9ff, { g: 0.6 });
-  return v.geo({ s: S, anchor: [0, 0, 0] });
+/** 前三名的皇冠：1 黄金（高，五颗宝石和红绒里），2 白银（四尖，蓝宝石），3 青铜（矮，月桂环加一颗绿宝石） */
+const CROWN = {
+  1: v => {
+    const g = 0xffc21f, l = 0xffe680, o = { g: 0.16 };
+    v.box(-4, 0, -4, 8, 3, 8, g, o).cut(-3, 1, -3, 6, 2, 6).box(-3, 0, -3, 6, 2, 6, 0xd63a55);
+    for (const x of [-4, 3]) for (const z of [-4, 3]) v.box(x, 3, z, 1, 3, 1, g, o).set(x, 6, z, 0xff4d6d, { g: 0.6 });
+    for (const z of [-4, 3]) v.box(-1, 3, z, 2, 3, 1, g, o).box(-1, 6, z, 2, 1, 1, l, { g: 0.4 });
+    for (const x of [-4, 3]) v.box(x, 3, -1, 1, 3, 2, g, o).box(x, 6, -1, 1, 1, 2, l, { g: 0.4 });
+    for (let x = -4; x < 4; x++) v.set(x, 0, 3, l, o); v.box(-1, 1, 3, 2, 2, 1, 0xff4d6d, { g: 0.6 }).set(-3, 1, 3, 0x4ad9ff, { g: 0.6 }).set(2, 1, 3, 0x4ad9ff, { g: 0.6 });
+  },
+  2: v => {
+    const g = 0xb4c3dd, l = 0xf4f8ff, o = { g: 0.08 };
+    v.box(-4, 0, -4, 8, 2, 8, g, o).cut(-3, 1, -3, 6, 1, 6).box(-3, 0, -3, 6, 1, 6, 0x4a62c9);
+    for (const x of [-4, 3]) for (const z of [-4, 3]) v.box(x, 2, z, 1, 2, 1, g, o).set(x, 4, z, l, { g: 0.3 });
+    for (const z of [-4, 3]) v.box(-1, 2, z, 2, 2, 1, g, o).box(-1, 4, z, 2, 1, 1, l, { g: 0.3 });
+    for (let x = -4; x < 4; x++) v.set(x, 0, 3, l, o); v.box(-1, 1, 3, 2, 1, 1, 0x3d7bff, { g: 0.6 });
+  },
+  3: v => {
+    const g = 0xb8602c, l = 0xe89a5c, o = { g: 0.06 };
+    v.box(-4, 0, -4, 8, 2, 8, g, o).cut(-3, 0, -3, 6, 2, 6);
+    for (const z of [-4, 3]) for (const x of [-4, -2, 1, 3]) v.set(x, 2, z, l, o); for (const x of [-4, 3]) for (const z of [-2, 1]) v.set(x, 2, z, l, o);
+    v.box(-1, 2, 3, 2, 1, 1, g, o).box(-1, 1, 3, 2, 1, 1, 0x3fd07a, { g: 0.5 });
+  },
 };
+const crownGeo = n => () => { const v = new Vox(); CROWN[n](v); return v.geo({ s: S, anchor: [0, 0, 0] }); };
 const ghostGeo = () => {
   const v = new Vox(), c = 0xe9f6ff;
   v.box(-4, 3, -4, 8, 9, 8, c).box(-3, 12, -3, 6, 1, 6, c).cut(-4, 3, -4, 1, 9, 1).cut(3, 3, -4, 1, 9, 1).cut(-4, 3, 3, 1, 9, 1).cut(3, 3, 3, 1, 9, 1);
@@ -71,7 +88,7 @@ export class Crowd {
     this.b = {};
     for (const n of SKINS) this.b[n] = new Batch(scene, geoCached('sk' + n, () => SKIN[n]().geo({ s: S, anchor: [0, 0, 0], jitter: 0.03 })), mat, cap, dep);
     this.box = new Batch(scene, geoCached('carton', boxGeo), mat, all, dep);
-    this.crown = new Batch(scene, geoCached('crownW', crownGeo), mat, 60, dep);
+    this.crown = [1, 2, 3].map(n => new Batch(scene, geoCached('crownW' + n, crownGeo(n)), mat, 8, dep));
     const gm = makeVox({ crowd: true, transparent: true, opacity: 0.5, depthWrite: false, roughness: 0.3 });
     gm.userData.u.uAdd.value.setRGB(0.1, 0.22, 0.34);
     this.ghost = new Batch(scene, geoCached('ghostW', ghostGeo), gm, all, null, false);
@@ -80,12 +97,13 @@ export class Crowd {
     this.shield = new Batch(scene, geoCached('shieldW', () => { const v = new Vox(); v.ball(-0.5, 7.5, -0.5, 8.2, 9.2, 8.2, 0x7fefff); for (const q of [...v.m.values()]) if (v.has(q.x + 1, q.y, q.z) && v.has(q.x - 1, q.y, q.z) && v.has(q.x, q.y + 1, q.z) && v.has(q.x, q.y - 1, q.z) && v.has(q.x, q.y, q.z + 1) && v.has(q.x, q.y, q.z - 1)) q.in = 1; return v.geo({ s: S, anchor: [0, 0, 0], ao: 0 }); }), sm, all, null, false); this.shield.mesh.renderOrder = 6;
     this.halo = new Batch(scene, geoCached('haloW', () => { const v = new Vox(); for (let x = -6; x < 6; x++) for (let z = -6; z < 6; z++) { const d = Math.hypot(x + 0.5, z + 0.5); if (d < 5.2 && d > 3.9) v.set(x, 0, z, 0xffd23d, { g: 0.22 }); } return v.geo({ s: S, anchor: [0, 0, 0], ao: 0 }); }), mat, all * 2, null, false);
     this.tick = new Batch(scene, geoCached('tickW', () => { const v = new Vox(); for (const [x, y] of [[-4, 3], [-3, 2], [-2, 1], [-1, 0], [0, 1], [1, 2], [2, 3], [3, 4]]) v.box(x, y, -1, 1, 3, 2, 0x2fc45f, { g: 0.12 }); return v.geo({ s: S, anchor: [0, 0, 0], ao: 0 }); }), mat, all, null, false);
-    this.all = [this.halo, this.tick, this.shield, ...Object.values(this.b), this.box, this.crown, this.ghost];
+    this.all = [this.halo, this.tick, this.shield, ...Object.values(this.b), this.box, ...this.crown, this.ghost];
   }
   /** shadow=false：人很多时关掉小人投影，少画一半三角形 */
   begin(shadow = true) { for (const b of this.all) b.mesh.count = 0; if (shadow !== this.sh) { this.sh = shadow; for (const b of [...Object.values(this.b), this.box]) b.mesh.castShadow = shadow; } }
   add(e) { this.b[e.skin].push(e); if (e.crown) this.addCrown(e); }
-  addCrown(e) { const h = CROWN_Y[e.skin] || 1.8, s = e.s || 1; this.crown.push({ ...e, y: e.y + h * s * (e.sy || 1), z: e.z + Math.sin(e.rx || 0) * h * s, s: s * 1.15, leg: 0, al: 0, ar: 0, head: 0 }); }
+  /** e.crown 为名次 1-3 */
+  addCrown(e) { const h = e.skin ? CROWN_Y[e.skin] : 13 * S, s = e.s || 1; this.crown[e.crown - 1].push({ ...e, y: e.y + h * s * (e.sy || 1), z: e.z + Math.sin(e.rx || 0) * h * s, s: s * [1.3, 1.22, 1.15][e.crown - 1], leg: 0, al: 0, ar: 0, head: 0 }); }
   end() { for (const b of this.all) b.flush(); }
 }
 export const CROWN_Y = {}; // 头顶高度

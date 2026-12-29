@@ -7,7 +7,7 @@ const byDay = (a, b) => b.day - a.day || a.time - b.time || (a.id < b.id ? -1 : 
 
 export class Board {
   /** store 传 localStorage 或 null（测试、截图模式不存） */
-  constructor(store = null, now = () => Date.now()) { this.store = store; this.now = now; this.map = new Map(); this.king = null; this.asked = 0; this.lastCrown = -99; this.recent = []; this.kinds = []; this.snap = new Map(); this.load(); }
+  constructor(store = null, now = () => Date.now()) { this.store = store; this.now = now; this.map = new Map(); this.king = null; this.asked = 0; this.lastCrown = -99; this.recent = []; this.kinds = []; this.snap = new Map(); this.load(); this.rk = this.ranks(); }
   load() {
     try {
       const d = JSON.parse(this.store?.getItem(KEY) || 'null'); if (!d) return; const day = x => new Date(x).toDateString(); if (day(d.at) !== day(this.now()) && this.now() - d.at > KEEP) return;
@@ -15,7 +15,7 @@ export class Board {
     } catch { /* 存储不可用或内容损坏时，从空榜开始 */ }
   }
   save() { if (!this.store) return; try { this.store.setItem(KEY, JSON.stringify({ at: this.now(), king: this.king, asked: this.asked, list: this.top('day', MAX).map(e => [e.id, e.name, e.skin, e.color, e.day, e.right, Math.round(e.time)]) })); } catch { /* 存不下就只留在内存 */ } }
-  clear() { this.map.clear(); this.king = null; this.asked = 0; this.recent = []; this.snap = new Map(); this.lastCrown = -99; try { this.store?.removeItem(KEY); } catch { /* 同上 */ } }
+  clear() { this.map.clear(); this.rk = new Map(); this.king = null; this.asked = 0; this.recent = []; this.snap = new Map(); this.lastCrown = -99; try { this.store?.removeItem(KEY); } catch { /* 同上 */ } }
   entry(p) { let e = this.map.get(p.id); if (!e) this.map.set(p.id, (e = { id: p.id, day: 0, game: 0, streak: 0, right: 0, time: 0 })); e.name = p.name; e.skin = p.skin; e.color = p.color; return e; }
   /** 刷新页面后老玩家回来，形象不变 */
   look(id) { const e = this.map.get(id); return e ? { skin: e.skin, color: e.color } : null; }
