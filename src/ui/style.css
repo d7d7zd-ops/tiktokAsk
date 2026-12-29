@@ -103,4 +103,4 @@ input[type=range]{width:100%;accent-color:#ffc53d;height:28px}.row{display:flex;
 .tag b{font:400 .78em/1 var(--dg)}
 
 /* 礼物出场动画：压在名牌上，让开计时器和题目文字 */
-#frame .cutin{left:0;top:0;width:100%;height:auto;z-index:2;pointer-events:none}.mid,.ask,.toast{z-index:3}
+#frame .cutin{image-rendering:pixelated;left:0;top:0;width:100%;height:auto;z-index:2;pointer-events:none}.mid,.ask,.toast{z-index:3}

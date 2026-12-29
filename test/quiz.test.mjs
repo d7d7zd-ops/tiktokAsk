@@ -6,6 +6,8 @@ import { TINTABLE, itemVox } from '../src/vox/items.js';
 import { TINT } from '../src/vox/palette.js';
 import { TEXT } from '../src/levels/text.js';
 import { parseChoice } from '../src/game/live.js';
+import { readFileSync } from 'node:fs';
+import { GLYPH } from '../src/ui/pixfont.js';
 import { GEN, META, optionId } from '../src/levels/gen.js';
 
 test('一场 10 小时直播（1400 关）答案零重复，字母均衡', () => {
@@ -38,4 +40,8 @@ test('每个关卡都有中英文提问和解释，且不含答案数字以外�
 test('弹幕只认单个 A-D，大小写都行', () => {
   assert.deepEqual(['A', 'B', 'C', 'D', 'a', 'b', 'c', 'd', ' b '].map(parseChoice), [0, 1, 2, 3, 0, 1, 2, 3, 1]);
   for (const x of ['1', '4', '5', 'aaa', 'AB', 'b!', 'ａ', 'E', '选A', '', undefined]) assert.equal(parseChoice(x), -1, String(x));
+});
+test('礼物动画的大字都有点阵字形', () => {
+  const src = readFileSync(new URL('../src/ui/cutin.js', import.meta.url), 'utf8'), words = [...src.matchAll(/(?:zh|en): '([^']+)'/g)].map(m => m[1]); assert.ok(words.length >= 12);
+  for (const w of [...words, '多0123456789条命!', '+ LIVES!']) for (const ch of w) assert.ok(GLYPH[ch], `缺字：${ch}`);
 });

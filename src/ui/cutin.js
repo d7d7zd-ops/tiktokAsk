@@ -1,27 +1,41 @@
+import { GLYPH, ROWS } from './pixfont.js';
 import { clamp, lerp, seg, outBack, outC, inQ, outElastic, outBounce, damp, TAU } from '../core/ease.js';
 
-/** 礼物出场动画：斜切漫画特写。每种礼物一个搞怪角色，全部用 2D 画布矢量绘制。
- *  坐标以 1080 宽为基准，原点在画布中心；角色先画一遍白色粗描边再画本体，得到贴纸效果。 */
-const INK = '#1c1533', W = 1080, H = 1000, FONT = 'system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
+/** 礼物出场动画：像素风斜切特写。每种礼物一个搞怪角色。
+ *  动作用矢量路径描述（1080 宽坐标，原点在画布中心），再逐点采样到 180×168 的像素画布：
+ *  固定色板、无抗锯齿、4×4 抖动过渡、自动暗部，文字用点阵字，整体 18 帧/秒跳动。 */
+const INK = '#1c1533', W = 1080, H = 1008, PX = 6, PW = W / PX, PH = H / PX, SS = 3, FPS = 18, SL = 1 / 6, FONT = '"Pixelify Sans","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
 /** dur 秒数；hit 高潮时刻（占比），大字在这一刻砸下来 */
 export const CUTS = {
-  wand: { dur: 1.3, hit: 0.42, h: 230, bg: '#ff5c9e', dot: '#ff86b8', bar: '#ffcf3a', zh: '变大！', en: 'BIGGER!', sfx: 'pop' },
-  mirror: { dur: 1.8, hit: 0.56, h: 250, bg: '#6a35d6', dot: '#8453ec', bar: '#7fe3ee', zh: '看穿你了！', en: 'BUSTED!', sfx: 'slap' },
-  battery: { dur: 2.1, hit: 0.5, h: 280, bg: '#0e8fb8', dot: '#22b0d8', bar: '#d6ff3d', zh: '多一条命！', en: 'EXTRA LIFE!', sfx: 'zap' },
-  heart: { dur: 2.6, hit: 0.5, h: 300, bg: '#d61f55', dot: '#f04377', bar: '#ffffff', zh: '爱炸啦！', en: 'LOVE BOOM!', sfx: 'smash' },
-  airdrop: { dur: 3, hit: 0.44, h: 320, bg: '#ff8a1f', dot: '#ffab3d', bar: '#2a2140', zh: '黄金驾到！', en: 'GOLDEN BOSS!', sfx: 'jackpot' },
+  wand: { dur: 1.3, hit: 0.42, h: 230, bg: '#ff5c9e', dot: '#ff86b8', bar: '#ffcf3a', zh: '变大!', en: 'BIGGER!', sfx: 'pop' },
+  mirror: { dur: 1.8, hit: 0.56, h: 250, bg: '#6a35d6', dot: '#8453ec', bar: '#7fe3ee', zh: '看穿你了!', en: 'BUSTED!', sfx: 'slap' },
+  battery: { dur: 2.1, hit: 0.5, h: 280, bg: '#0e8fb8', dot: '#22b0d8', bar: '#d6ff3d', zh: '多一条命!', en: 'EXTRA LIFE!', sfx: 'zap' },
+  heart: { dur: 2.6, hit: 0.5, h: 300, bg: '#d61f55', dot: '#f04377', bar: '#ffffff', zh: '爱炸啦!', en: 'LOVE BOOM!', sfx: 'smash' },
+  airdrop: { dur: 3, hit: 0.44, h: 320, bg: '#ff8a1f', dot: '#ffab3d', bar: '#2a2140', zh: '黄金驾到!', en: 'GOLDEN BOSS!', sfx: 'jackpot' },
 };
-const MEGA = { dur: 1.8, zh: '巨人！', en: 'GIANT!' };
+const MEGA = { dur: 1.8, zh: '巨人!', en: 'GIANT!' };
+// ———————— 像素化 ————————
+/** 亮色 → 暗部色；没有暗部的颜色单列在后面 */
+const DARK = { '#ffd0a6': '#e8a077', '#ff3d7f': '#b81f5c', '#ffe28a': '#e0b04a', '#ff9cc6': '#e06a9e', '#ffcf3a': '#e8982a', '#cfa4ff': '#9a6ae0', '#b77cff': '#8448d8', '#a9743f': '#7a4d28', '#ff4d4f': '#b82a3c', '#d9deea': '#98a2c0', '#2a2f55': '#1f2245', '#7dff5a': '#3fbf3f', '#ffe03a': '#f0a020', '#ff8fbc': '#d85c94', '#ff3d6e': '#bd1c4c', '#c4123f': '#8a0c2c', '#c9f3ff': '#86c4e6', '#ffc53d': '#e08a1e', '#c98a4b': '#96602f', '#e0a463': '#b4763c', '#4a4058': '#332a44', '#2bb653': '#1c8440', '#ffa62b': '#d8761c', '#fff04a': '#f0b428' };
+const FLAT = [INK, '#ffffff', '#46508a', '#7c1f3c', '#ff6f91', '#ff8f7a', '#58b7ff', '#2bb673', '#d4f4ff', '#5a3420', '#8c5a2c', '#fff0c2', '#4d0a1f', '#ffd9f0', '#ffd23a', '#d9b38c', '#ffd9e6', ...Object.values(CUTS).flatMap(c => [c.bg, c.dot, c.bar])];
+const PAL = [...new Set([...FLAT, ...Object.keys(DARK), ...Object.values(DARK)])], RGB = PAL.map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))), idx = h => PAL.indexOf(h.length === 4 ? '#' + [...h.slice(1)].map(x => x + x).join('') : h) + 1;
+const nearest = (R, G, B) => { let b = 0, m = 1e9; RGB.forEach(([r, g, l], i) => { const d = (r - R) ** 2 * 2 + (g - G) ** 2 * 4 + (l - B) ** 2 * 3; if (d < m) { m = d; b = i; } }); return b + 1; };
+/** 5 位色深查表，避免逐像素找最近色 */
+const LUT = new Uint8Array(32768), SHADE = new Uint8Array(PAL.length + 1), BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
+for (let i = 0; i < 32768; i++) LUT[i] = nearest((i >> 10) * 8 + 4, ((i >> 5) & 31) * 8 + 4, (i & 31) * 8 + 4);
+for (const [a, b] of Object.entries(DARK)) SHADE[idx(a)] = idx(b);
+const RGBA = new Uint32Array([0, ...RGB.map(([r, g, b]) => (255 << 24 | b << 16 | g << 8 | r) >>> 0)]);
+
 const RANK = Object.keys(CUTS), rnd = i => { const x = Math.sin(i * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
 
 class Pen {
   constructor(c) { this.c = c; this.pass = 1; }
   sticker(fn) { this.pass = 0; fn(); this.pass = 1; fn(); }
   at(x, y, r, sx, sy, fn) { const c = this.c; c.save(); c.translate(x, y); c.rotate(r); c.scale(sx, sy); fn(); c.restore(); }
-  shape(path, fill, lw = 10) { const c = this.c; c.beginPath(); path(c); if (!this.pass) { c.lineWidth = lw + 26; c.strokeStyle = '#fff'; c.stroke(); return; } c.fillStyle = fill; c.fill(); if (lw) { c.lineWidth = lw; c.strokeStyle = INK; c.stroke(); } }
+  shape(path, fill, lw = 10) { if (lw) lw = Math.max(lw, 9); const c = this.c; c.beginPath(); path(c); if (!this.pass) { c.lineWidth = lw + 26; c.strokeStyle = '#fff'; c.stroke(); return; } c.fillStyle = fill; c.fill(); if (lw) { c.lineWidth = lw; c.strokeStyle = INK; c.stroke(); } }
   /** 只在本体层出现的细节 */
   fill(path, color) { if (!this.pass) return; const c = this.c; c.beginPath(); path(c); c.fillStyle = color; c.fill(); }
-  line(path, w, color = INK) { if (!this.pass) return; const c = this.c; c.beginPath(); path(c); c.lineWidth = w; c.strokeStyle = color; c.stroke(); }
+  line(path, w, color = INK) { if (!this.pass) return; w = Math.max(w, 7); const c = this.c; c.beginPath(); path(c); c.lineWidth = w; c.strokeStyle = color; c.stroke(); }
   limb(a, w, color) { const c = this.c, d = () => { c.beginPath(); c.moveTo(a[0], a[1]); c.quadraticCurveTo(a[2], a[3], a[4], a[5]); }; for (const [lw, s] of this.pass ? [[w + 18, INK], [w, color]] : [[w + 44, '#fff']]) { d(); c.lineWidth = lw; c.strokeStyle = s; c.stroke(); } }
   ball(x, y, r, fill, lw = 10, ry = r) { this.shape(c => c.ellipse(x, y, r, ry, 0, 0, TAU), fill, lw); }
   eye(x, y, r, dx, dy, pr = 0.42) { this.ball(x, y, r, '#fff', 9); this.fill(c => c.arc(x + dx * r * 0.5, y + dy * r * 0.5, r * pr, 0, TAU), INK); this.fill(c => c.arc(x + dx * r * 0.5 - r * 0.13, y + dy * r * 0.5 - r * 0.15, r * 0.13, 0, TAU), '#fff'); }
@@ -47,7 +61,7 @@ const ACT = {
         p.poly(star(5, 172, 98), '#ffcf3a', 12); p.fill(c => { c.ellipse(-78, 26, 24, 14, 0, 0, TAU); c.ellipse(78, 26, 24, 14, 0, 0, TAU); }, '#ff8f7a');
         const a = q * 16; p.eye(-40, -14, 38, pose ? 0.5 : Math.cos(a), pose ? -0.2 : Math.sin(a)); if (pose) { p.line(c => { c.moveTo(18, -4); c.quadraticCurveTo(46, -38, 76, -4); }, 11); p.line(c => { c.moveTo(72, -20); c.lineTo(90, -34); c.moveTo(60, -28); c.lineTo(70, -46); }, 7); } else p.eye(44, -20, 26, Math.cos(-a), Math.sin(-a));
         p.fill(c => { c.moveTo(-42, 34); c.quadraticCurveTo(0, 108, 46, 30); c.quadraticCurveTo(0, 48, -42, 34); }, '#7c1f3c'); p.fill(c => c.ellipse(8, 66, 17, 12, 0.2, 0, TAU), '#ff6f91');
-        p.line(c => { c.moveTo(-58, 18); c.quadraticCurveTo(-48, 42, -2, 28); c.quadraticCurveTo(48, 42, 60, 14); }, 12); for (let i = 0; i < 7; i++) p.fill(c => c.arc(-36 + i * 12, 84 + Math.sin(i * 2) * 6 - Math.abs(i - 3) * 5, 3, 0, TAU), INK);
+        p.line(c => { c.moveTo(-58, 18); c.quadraticCurveTo(-48, 42, -2, 28); c.quadraticCurveTo(48, 42, 60, 14); }, 12); for (let i = 0; i < 7; i++) p.fill(c => c.arc(-36 + i * 12, 84 + Math.sin(i * 2) * 6 - Math.abs(i - 3) * 5, 4.5, 0, TAU), INK);
       });
     }));
   },
@@ -80,7 +94,7 @@ const ACT = {
       p.shape(c => c.rect(-112, -128, 224, 34), '#ff4d4f', 9); p.poly([[108, -118], [158, -140 + Math.sin(q * 20) * 10], [150, -92 + Math.sin(q * 23) * 10]], '#ff4d4f', 8);
       if (on) { p.shape(c => { c.moveTo(-96, -72); c.lineTo(96, -72); c.lineTo(86, -20); c.quadraticCurveTo(50, 0, 14, -24); c.lineTo(8, -50); c.lineTo(-8, -50); c.lineTo(-14, -24); c.quadraticCurveTo(-50, 0, -86, -20); c.closePath(); }, INK, 8); p.line(c => { c.moveTo(-74, -58); c.lineTo(-52, -28); c.moveTo(28, -58); c.lineTo(50, -28); }, 9, '#fff'); } else { p.eye(-42, -46, 34, 0.1, 0.9, 0.3); p.eye(42, -46, 34, -0.1, 0.9, 0.3); }
       p.shape(c => (on ? c.roundRect(-52, 18, 104, 46, 18) : c.ellipse(0, 40, 22, 16 + Math.sin(t * 40) * 6, 0, 0, TAU)), on ? '#fff' : '#7c1f3c', 9); if (on) { p.line(c => { for (let i = -1; i < 2; i++) { c.moveTo(i * 26, 20); c.lineTo(i * 26, 62); } c.moveTo(-50, 41); c.lineTo(50, 41); }, 5); p.fill(c => c.rect(3, 22, 20, 17), '#ffc53d'); }
-      for (let i = 0; on && i < Math.min(3, n); i++) { const a = after - 0.14 - i * 0.12; if (a <= 0) continue; const y = -226 - i * 34 - 90 * (1 - outBounce(clamp(a / 0.35))), hw = 84 * outBack(clamp(a / 0.12)); p.limb([-hw, y, 0, y + 50, hw, y], 12, '#ffe03a'); p.limb([-hw, y, 0, y - 46, hw, y], 12, '#ffe03a'); }
+      for (let i = 0; on && i < Math.min(3, n); i++) { const a = after - 0.14 - i * 0.12; if (a <= 0) continue; const y = -226 - i * 34 - 90 * (1 - outBounce(clamp(a / 0.35))), hw = 84 * outBack(clamp(a / 0.12)); p.limb([-hw, y, 0, y + 50, hw, y], 14, '#ffd23a'); p.limb([-hw, y, 0, y - 46, hw, y], 14, '#ffd23a'); }
     }));
   },
   /** 索吻炸弹心：越憋越大，炸成满屏爱心，幽灵长翅膀飞出来，留一颗熏黑的小心 */
@@ -92,7 +106,7 @@ const ACT = {
         p.shape(heart(160), g > 0.6 && Math.floor(t * 22) % 2 ? '#ffd23a' : '#ff3d6e', 13); p.fill(x => x.ellipse(-92, -78, 34, 18, -0.7, 0, TAU), '#ff9cb8');
         p.eye(-46, -38, 40, 0.8, 0.3, 0.36); p.eye(46, -38, 40, -0.8, 0.3, 0.36); p.line(x => { x.moveTo(-92, -88); x.lineTo(-24, -76); x.moveTo(92, -88); x.lineTo(24, -76); }, 11); const m = 1 + 0.25 * Math.sin(q * 26);
         p.at(0, 44, 0, m, m, () => { p.shape(x => { x.moveTo(-50, 0); x.quadraticCurveTo(-24, -34, 0, -14); x.quadraticCurveTo(24, -34, 50, 0); x.quadraticCurveTo(0, 54, -50, 0); }, '#c4123f', 8); p.fill(x => x.ellipse(0, 4, 15, 9, 0, 0, TAU), '#4d0a1f'); });
-      })); const fx = 60 * S, fy = (-190 + g * 50) * S; p.at(fx, fy, t * 14, 1, 1, () => p.poly(star(7, 40, 16), '#ffe03a', 6)); return;
+      })); const fx = 60 * S, fy = (-190 + g * 50) * S; p.at(fx, fy, t * 14, 1, 1, () => p.poly(star(6, 62, 30), '#ffd23a', 9)); return;
     }
     const a = after, b = 1 - seg(a, 0.16, 0.42); if (b > 0) for (const [r, col, w] of [[330, '#fff', 0], [285, '#ffe03a', 12], [190, '#ff5c9e', 0], [100, '#fff', 0]]) { const z = outBack(clamp(a / 0.14)) * b; p.at(0, 0, a * 2, z, z, () => p.poly(star(13, r, r * 0.68), col, w)); }
     for (let i = 0; i < 22; i++) { const an = rnd(i) * TAU, v = 420 + rnd(i + 40) * 620, e = 1 - Math.exp(-a * 3.2), z = (0.5 + rnd(i + 9)) * (1 - seg(a, 0.75, 1.25)); if (z > 0) p.at(Math.cos(an) * v * e, Math.sin(an) * v * 0.6 * e + 160 * a * a, (rnd(i + 3) - 0.5) * 6 * a, z, z, () => p.shape(heart(34), ['#ff3d6e', '#fff', '#ffe03a'][i % 3], 7)); }
@@ -130,7 +144,7 @@ const ACT = {
 
 export class Cutin {
   constructor(G, root) {
-    this.G = G; this.cv = document.createElement('canvas'); this.cv.className = 'cutin'; this.cv.hidden = true; root.insertBefore(this.cv, root.querySelector('.big')); this.c = this.cv.getContext('2d'); this.pen = new Pen(this.c); this.q = []; this.cur = null; this.t = 0; this.no = 0;
+    this.G = G; this.cv = document.createElement('canvas'); this.cv.className = 'cutin'; this.cv.hidden = true; root.insertBefore(this.cv, root.querySelector('.big')); this.out = this.cv.getContext('2d'); this.src = document.createElement('canvas'); this.src.width = PW * SS; this.src.height = PH * SS; this.c = this.src.getContext('2d', { willReadFrequently: true }); this.low = document.createElement('canvas'); this.low.width = PW; this.low.height = PH; this.lc = this.low.getContext('2d'); this.im = this.lc.createImageData(PW, PH); this.px32 = new Uint32Array(this.im.data.buffer); this.b = new Uint8Array(PW * PH); this.pen = new Pen(this.c); this.q = []; this.cur = null; this.t = 0; this.no = 0;
   }
   /** 收到礼物。n 为连击总数，gain 为这次新增。同一人连送同一种礼物只累加数字，不重复排队 */
   push(uid, name, id, n, mega = false, gain = n) {
@@ -147,34 +161,52 @@ export class Cutin {
   /** 演题时待在下方平台区，抢台和处刑时待在幕布前，两头都不挡关键信息 */
   zone() { return ['choose', 'judge', 'reset', 'special'].includes(this.G.dir.phase) ? 0.322 : 0.63; }
   draw() {
-    const a = this.cur; if (this.cv.hidden !== !a) this.cv.hidden = !a; if (!a) return;
-    const V = this.G.view, z = Math.min(1, V.w * Math.min(devicePixelRatio || 1, 2) / W), cw = Math.round(W * z), ch = Math.round(H * z), c = this.c; if (this.cv.width !== cw || this.cv.height !== ch) { this.cv.width = cw; this.cv.height = ch; }
-    this.cv.style.transform = `translateY(${(a.y * V.h - V.w * H / W / 2).toFixed(1)}px)`;
-    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cw, ch); c.setTransform(z, 0, 0, z, cw / 2, ch / 2); c.lineJoin = c.lineCap = 'round'; this.paint(c, a);
+    const a = this.cur; if (this.cv.hidden !== !a) this.cv.hidden = !a; if (!a) { this.last = ''; return; }
+    const V = this.G.view, u = V.w / PW, k = Math.max(2, Math.min(6, Math.ceil(u * Math.min(devicePixelRatio || 1, 2)))); this.cv.style.transform = `translateY(${(Math.round((a.y * V.h / u) - PH / 2) * u).toFixed(1)}px)`;
+    // 只在换帧时重画
+    const f = Math.floor(a.t * FPS), key = [a.key, this.no, f, a.n, k].join(); if (key === this.last) return; this.last = key; this.frame({ ...a, t: f / FPS + 0.004 }, k);
   }
+  /** 画一帧：骨架 → 像素 → 点阵字 → 放大 → 名字 */
+  frame(a, k) {
+    const c = this.c, o = this.out; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, PW * SS, PH * SS); c.setTransform(SS / PX, 0, 0, SS / PX, PW * SS / 2, PH * SS / 2); c.lineJoin = c.lineCap = 'round'; const plate = this.paint(c, a); this.pixelate(a); this.words(a); if (plate) this.plate(plate);
+    for (let i = 0; i < this.b.length; i++) this.px32[i] = RGBA[this.b[i]]; this.lc.putImageData(this.im, 0, 0);
+    if (this.cv.width !== PW * k) { this.cv.width = PW * k; this.cv.height = PH * k; } else o.clearRect(0, 0, PW * k, PH * k); o.imageSmoothingEnabled = false; o.drawImage(this.low, 0, 0, PW * k, PH * k); if (plate) this.name(o, plate, k);
+  }
+  pixelate(a) {
+    const d = this.c.getImageData(0, 0, PW * SS, PH * SS).data, b = this.b, bg = idx(a.cfg.bg), dot = idx(a.cfg.dot), ink = 1, sc = Math.floor(a.t * 12);
+    for (let y = 0, n = 0; y < PH; y++) for (let x = 0; x < PW; x++, n++) { const i = ((y * SS + 1) * PW * SS + x * SS + 1) * 4, th = BAYER[(y & 3) * 4 + (x & 3)]; if (d[i + 3] / 255 <= th) { b[n] = 0; continue; } let v = LUT[(d[i] >> 3) << 10 | (d[i + 1] >> 3) << 5 | d[i + 2] >> 3]; if (v === bg) { const g = 0.95 - (a.s > 0 ? x : PW - x) / PW * 1.15; if (g > BAYER[(y & 3) * 4 + ((x + sc * a.s) & 3)]) v = dot; } b[n] = v; }
+    // 自动暗部：紧贴下边和右边描边的一两格换成暗色
+    for (let y = 0, n = 0; y < PH - 2; y++) for (let x = 0; x < PW - 1; x++, n = y * PW + x) { const q = SHADE[b[n]]; if (q && (b[n + PW] === ink || b[n + PW * 2] === ink || b[n + 1] === ink)) b[n] = q; }
+  }
+  rect(x, y, w, h, v) { const x1 = Math.min(PW, x + w), y1 = Math.min(PH, y + h); for (let j = Math.max(0, y); j < y1; j++) for (let i = Math.max(0, x); i < x1; i++) this.b[j * PW + i] = v; }
+  /** 点阵字：居中于 (cx,cy)，逐字按坡度上下错位；下半截换色，粗描边带底厚 */
+  glyphs(str, cx, cy, z, top, low, slope) {
+    const B = z === 1 ? 1 : 0, w = [...str].reduce((n, ch) => n + (GLYPH[ch] || GLYPH[' '])[0] * z + B, 0), L = []; let x = Math.round(cx - w / 2); for (const ch of str) { const g = GLYPH[ch] || GLYPH[' '], y = Math.round(cy - ROWS * z / 2 + slope * (x + g[0] * z / 2 - cx)); for (let r = 0; r < ROWS; r++) for (let i = 0; i < g[0]; i++) if (g[r + 1] >> (g[0] - 1 - i) & 1) L.push([x + i * z, y + r * z, r]); x += g[0] * z + B; }
+    const o = z > 1 ? 2 : 1; for (const [X, Y] of L) this.rect(X - o, Y - o, z + B + o * 2, z + o * 2 + o, 1); for (const [X, Y, r] of L) this.rect(X, Y, z + B, z, r > ROWS * 0.55 ? low : top);
+  }
+  words(a) {
+    const { cfg, s, t, dur } = a, lang = this.G.hud.lang || 'both', many = a.id === 'battery' && a.gain > 1, en = many ? `+${Math.min(a.gain, 99)} LIVES!` : cfg.en, zh = many ? `多${Math.min(a.gain, 99)}条命!` : cfg.zh, out = inQ(seg(t, dur - 0.2, dur)), after = t - a.hitT - (a.id === 'mirror' ? 0.2 : 0); if (after < 0) return;
+    const X = PW / 2 + s * (238 + out * 1300) / PX, Y = PH / 2 - 238 / PX * SL, z0 = (lang === 'en' ? 9 : zh.length) <= 3 ? 3 : 2, z = z0 + (after < 0.05 ? 2 : after < 0.1 ? 1 : 0), slope = -SL * s, hop = after > 0.1 && Math.floor(t * 6) % 2, tint = idx(cfg.bar === '#2a2140' || cfg.bar === '#ffffff' ? '#ffe03a' : cfg.bar), white = idx('#ffffff'), soft = idx(cfg.bar === '#ffffff' ? '#ffd9e6' : '#ffd23a');
+    if (lang === 'en') { const L = en.length > 8 ? en.split(' ') : [en]; L.forEach((l, i) => this.glyphs(l, X, Y + (i - (L.length - 1) / 2) * 24 - hop, z, i ? tint : white, i ? tint : soft, slope)); return; }
+    this.glyphs(zh, X, Y - (lang === 'both' ? (z0 > 2 ? 2 : 5) : 0) - hop, z, white, soft, slope); if (lang === 'both' && after > 0.1) this.glyphs(en, X, Y + (z0 > 2 ? 20 : 15), 1, tint, tint, slope);
+  }
+  plate({ x, y, w }) { const v = idx('#ffffff'); this.rect(x - 1, y - 1, w + 2, 16, 1); this.rect(x, y, w, 14, v); this.rect(x + 1, y + 1, w - 2, 12, 1); }
+  /** 送礼人名字要认得清，用全分辨率画 */
+  name(o, { x, y, w, nm, num, f, bump }, k) { const u = k / PX; o.textBaseline = 'middle'; o.textAlign = 'left'; o.fillStyle = '#fff'; o.font = `700 ${f * u}px ${FONT}`; o.fillText(nm, (x + 4) * k, (y + 7.3) * k); if (num) { o.textAlign = 'right'; o.fillStyle = '#ffcf3a'; o.font = `400 ${(bump ? 48 : 36) * u}px "Press Start 2P"`; o.fillText(num, (x + w - 3) * k, (y + 7.6) * k); } }
   paint(c, a) {
-    const { cfg, t, dur, hitT, s, id } = a, k = t / dur, after = t - hitT, tilt = -0.15 * s, out = inQ(seg(t, dur - 0.2, dur)), q = Math.floor(t * 18) / 18, L = 1500, big = RANK.indexOf(id) >= 2, sh = after > 0 ? Math.exp(-after * 9) * (big ? 22 : 12) : 0;
-    c.save(); c.translate(Math.sin(t * 91) * sh, Math.cos(t * 83) * sh); c.rotate(tilt);
+    const { cfg, t, dur, hitT, s, id } = a, k = t / dur, after = t - hitT, out = inQ(seg(t, dur - 0.2, dur)), L = 1500, big = a.rank >= 2, sh = after > 0 ? Math.exp(-after * 9) * (big ? 24 : 14) : 0, lift = x => -SL * x;
+    c.save(); c.translate(Math.sin(t * 91) * sh, Math.cos(t * 83) * sh); c.save(); c.transform(1, -SL * s, 0, 1, 0, 0);
     // 斜切色带：从角色一侧刷进来，朝另一侧抽走
-    const band = (y, h, d, col, edge) => { const i = outC(seg(t, d, d + 0.16)), x0 = -L / 2 + out * L, x1 = -L / 2 + i * L; if (x1 <= x0) return false; const f = x => x * s; c.beginPath(); c.moveTo(f(x0), y - h / 2); c.lineTo(f(x1 + 40), y - h / 2); c.lineTo(f(x1 - 40), y + h / 2); c.lineTo(f(x0 - 80), y + h / 2); c.closePath(); if (edge) { c.lineWidth = 34; c.strokeStyle = '#fff'; c.stroke(); c.lineWidth = 14; c.strokeStyle = INK; c.stroke(); } c.fillStyle = col; c.fill(); return true; };
+    const band = (y, h, d, col, edge) => { const i = outC(seg(t, d, d + 0.16)), x0 = -L / 2 + out * L, x1 = -L / 2 + i * L; if (x1 <= x0) return false; const f = x => x * s; c.beginPath(); c.moveTo(f(x0), y - h / 2); c.lineTo(f(x1 + 40), y - h / 2); c.lineTo(f(x1 - 40), y + h / 2); c.lineTo(f(x0 - 80), y + h / 2); c.closePath(); if (edge) { c.lineWidth = 36; c.strokeStyle = '#fff'; c.stroke(); c.lineWidth = 12; c.strokeStyle = INK; c.stroke(); } c.fillStyle = col; c.fill(); return true; };
     const h = cfg.h; band(-h / 2 - 26, 40, 0.05, cfg.bar); band(h / 2 + 26, 40, 0.08, INK);
-    if (band(0, h, 0, after >= 0 && after < 0.05 ? '#fff' : cfg.bg, true)) {
-      c.save(); c.clip(); c.fillStyle = cfg.dot; for (let y = 0; y < 8; y++) for (let x = 0; x < 26; x++) { const r = 3 + 17 * (1 - x / 26); c.beginPath(); c.arc(s * (-600 + x * 46 + (y % 2) * 23 + (t * 60) % 46), -h / 2 + y * 42, r, 0, TAU); c.fill(); }
-      for (let i = 0; i < 12; i++) { const w = 160 + rnd(i) * 340, x = ((rnd(i + 30) * 1700 + t * (1900 + rnd(i + 7) * 1500)) % 1700) - 900, y = -h / 2 + rnd(i + 60) * h, g = 4 + rnd(i + 90) * 9; c.fillStyle = i % 3 ? '#ffffff70' : cfg.bar; c.beginPath(); c.moveTo(s * x, y); c.lineTo(s * (x + w), y - g / 2); c.lineTo(s * (x + w), y + g / 2); c.fill(); } c.restore();
-    }
+    if (band(0, h, 0, after >= 0 && after < 0.05 ? '#fff' : cfg.bg, true)) { c.save(); c.clip(); for (let i = 0; i < 11; i++) { const w = 160 + rnd(i) * 340, x = ((rnd(i + 30) * 1700 + t * (1900 + rnd(i + 7) * 1500)) % 1700) - 900, y = Math.round((-h / 2 + rnd(i + 60) * h) / PX) * PX, g = i % 4 ? 6 : 12; c.fillStyle = i % 3 ? cfg.dot : cfg.bar; c.fillRect(s > 0 ? x : -x - w, y, w, g); } c.restore(); }
+    c.restore();
     // 角色：弹性滑入，结尾加速冲出
-    const e = outBack(seg(t, 0.06, 0.34)), cx = lerp(-900, big ? -300 : -278, e) + out * 1500; c.save(); c.translate(s * cx, big ? -14 : -4); c.rotate(-tilt * 0.55); c.scale(s, 1); const Z = [0.86, 0.9, 1.0, 1.0, 1.0][RANK.indexOf(id)]; c.scale(Z, Z); ACT[id](this.pen, { t, k, q, after, hitT, dur, n: a.gain, mega: a.mega, s }); c.restore();
-    this.text(c, a, out, after); if (id === 'airdrop') this.ticks(c, a, out, after); c.restore();
-  }
-  text(c, a, out, after) {
-    const { cfg, t, s } = a, lang = this.G.hud.lang || 'both', X = s * (238 + out * 1100), fit = (str, px, w, f = FONT) => { c.font = `900 ${px}px ${f}`; const m = c.measureText(str).width; return m > w ? px * w / m : px; };
-    c.textAlign = 'center'; c.textBaseline = 'middle';
-    const word = (str, y, px, w, d, fill, rot = 0) => { const u = after - d; if (u < 0) return; const z = 1 + 1.9 * (1 - outC(clamp(u / 0.13))) + 0.05 * Math.sin(t * 16) * (u > 0.13 ? 1 : 0); c.save(); c.translate(X, y); c.rotate(rot); c.transform(1, 0, -0.16, 1, 0, 0); c.scale(z, z); const p = fit(str, px, w); c.font = `900 ${p}px ${FONT}`; c.lineWidth = p * 0.36; c.strokeStyle = INK; c.strokeText(str, 0, p * 0.07); c.strokeText(str, 0, 0); c.fillStyle = fill; c.fillText(str, 0, 0); c.restore(); };
-    const big = a.rank >= 2, d0 = a.id === 'mirror' ? 0.2 : 0, many = a.id === 'battery' && a.gain > 1, en = many ? `+${a.gain} LIVES!` : cfg.en, zh = lang !== 'en', main = zh ? (many ? `多${a.gain}条命！` : cfg.zh) : en; word(main, lang === 'both' ? -22 : 0, 150, big ? 480 : 520, d0, '#fff'); if (lang === 'both') word(en, 82, 62, 440, d0 + 0.08, cfg.bar === '#2a2140' ? '#ffe03a' : cfg.bar === '#ffffff' ? '#ffd9e6' : cfg.bar);
+    const e = outBack(seg(t, 0.06, 0.34)), cx = lerp(-900, big ? -300 : -278, e) + out * 1500; c.save(); c.translate(s * cx, (big ? -14 : -4) + lift(cx)); c.scale(s, 1); const Z = [0.9, 0.92, 1, 1, 1][a.rank]; c.scale(Z, Z); ACT[id](this.pen, { t, k, q: t, after, hitT, dur, n: a.gain, mega: a.mega, s }); c.restore();
+    if (id === 'airdrop') this.ticks(c, a, out, after); c.restore();
     // 送礼人名牌
-    const i = outBack(seg(t, 0.16, 0.36)); if (i <= 0) return; const y = -cfg.h / 2 - 34, nm = a.name, num = a.n > 1 ? '×' + a.n : ''; c.save(); c.translate(X + s * (1 - i) * 700, y); c.transform(1, 0, -0.16, 1, 0, 0); c.font = `900 46px ${FONT}`; const f = fit(nm, 46, 380); c.font = `900 ${f}px ${FONT}`; const w1 = c.measureText(nm).width; c.font = '400 40px "Press Start 2P"'; const w2 = num ? c.measureText(num).width + 24 : 0, w = w1 + w2 + 56;
-    c.fillStyle = '#fff'; c.fillRect(-w / 2 - 7, -44, w + 14, 88); c.fillStyle = INK; c.fillRect(-w / 2, -37, w, 74); c.textAlign = 'left'; c.fillStyle = '#fff'; c.font = `900 ${f}px ${FONT}`; c.fillText(nm, -w / 2 + 28, 2);
-    if (num) { const b = 1 + 0.7 * Math.exp(-(this.t - a.bump) * 9); c.translate(w / 2 - 28 - (w2 - 24) / 2, 4); c.scale(b, b); c.textAlign = 'center'; c.fillStyle = '#ffcf3a'; c.font = '400 40px "Press Start 2P"'; c.fillText(num, 0, 0); } c.restore();
+    const i = outBack(seg(t, 0.16, 0.36)); if (i <= 0) return null; const o = this.out, num = a.n > 1 ? '×' + Math.min(a.n, 999) : ''; let f = 50; o.font = `700 50px ${FONT}`; let w1 = o.measureText(a.name).width; if (w1 > 380) { f = 50 * 380 / w1; w1 = 380; } const w = Math.ceil((w1 + (num ? num.length * 36 + 22 : 0)) / PX) + 8, X = 238 + out * 1300 + (1 - i) * 700;
+    return { x: Math.round(PW / 2 + s * X / PX - w / 2), y: Math.round(PH / 2 + (-h / 2 - 34 + lift(238)) / PX) - 8, w, nm: a.name, num, f, bump: this.t - a.bump < 0.12 };
   }
-  ticks(c, a, out, after) { const p = this.pen; for (let i = 0; i < 5; i++) { const u = after - 0.5 - i * 0.12; if (u < 0) continue; const z = 1 + 1.4 * (1 - outC(clamp(u / 0.12))), x = a.s * (212 + out * 1100) + (i - 2) * 100, y = a.cfg.h / 2 + 26; p.at(x, y, -0.08, z, z, () => { p.ball(0, 0, 40, '#2bb653', 9); p.line(tick(0, 2, 20), 13, '#fff'); }); } }
+  ticks(c, a, out, after) { const p = this.pen; for (let i = 0; i < 5; i++) { const u = after - 0.5 - i * 0.12; if (u < 0) continue; const z = 1 + 1.4 * (1 - outC(clamp(u / 0.12))), x = a.s * (212 + out * 1100) + (i - 2) * 100, y = a.cfg.h / 2 + 26 - SL * a.s * x; p.at(x, y, 0, z, z, () => { p.ball(0, 0, 40, '#2bb653', 9); p.line(tick(0, 2, 20), 13, '#fff'); }); } }
 }
