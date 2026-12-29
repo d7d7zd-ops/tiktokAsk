@@ -2,18 +2,18 @@ import { GLYPH, ROWS } from './pixfont.js';
 import { clamp, lerp, seg, outBack, outC, inQ, outElastic, outBounce, damp, TAU } from '../core/ease.js';
 
 /** 礼物出场动画：像素风斜切特写。每种礼物一个搞怪角色。
- *  动作用矢量路径描述（1080 宽坐标，原点在画布中心），再逐点采样到 180×168 的像素画布：
- *  固定色板、无抗锯齿、4×4 抖动过渡、自动暗部，文字用点阵字，整体 18 帧/秒跳动。 */
-const INK = '#1c1533', W = 1080, H = 1008, PX = 6, PW = W / PX, PH = H / PX, SS = 3, FPS = 18, SL = 1 / 6, FONT = '"Pixelify Sans","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
+ *  动作用矢量路径描述（1080 宽坐标，原点在画布中心），再逐点采样到 135×126 的像素画布：
+ *  固定色板、无抗锯齿、4×4 抖动过渡、自动暗部，文字用点阵字，整体 12 帧/秒跳动。 */
+const INK = '#1c1533', W = 1080, H = 1008, PX = 8, PW = W / PX, PH = H / PX, SS = 3, FPS = 12, SL = 1 / 6, FONT = '"Pixelify Sans","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
 /** dur 秒数；hit 高潮时刻（占比），大字在这一刻砸下来 */
 export const CUTS = {
-  wand: { dur: 1.3, hit: 0.42, h: 230, bg: '#ff5c9e', dot: '#ff86b8', bar: '#ffcf3a', zh: '变大!', en: 'BIGGER!', sfx: 'pop' },
-  mirror: { dur: 1.8, hit: 0.56, h: 250, bg: '#6a35d6', dot: '#8453ec', bar: '#7fe3ee', zh: '看穿你了!', en: 'BUSTED!', sfx: 'slap' },
-  battery: { dur: 2.1, hit: 0.5, h: 280, bg: '#0e8fb8', dot: '#22b0d8', bar: '#d6ff3d', zh: '多一条命!', en: 'EXTRA LIFE!', sfx: 'zap' },
-  heart: { dur: 2.6, hit: 0.5, h: 300, bg: '#d61f55', dot: '#f04377', bar: '#ffffff', zh: '爱炸啦!', en: 'LOVE BOOM!', sfx: 'smash' },
-  airdrop: { dur: 3, hit: 0.44, h: 320, bg: '#ff8a1f', dot: '#ffab3d', bar: '#2a2140', zh: '黄金驾到!', en: 'GOLDEN BOSS!', sfx: 'jackpot' },
+  wand: { dur: 1, hit: 0.4, h: 264, bg: '#ff5c9e', dot: '#ff86b8', bar: '#ffcf3a', zh: '变大!', en: 'BIGGER!', sfx: 'pop' },
+  mirror: { dur: 1.8, hit: 0.56, h: 264, bg: '#6a35d6', dot: '#8453ec', bar: '#7fe3ee', zh: '看穿!', en: 'BUSTED!', sfx: 'slap' },
+  battery: { dur: 2.1, hit: 0.5, h: 280, bg: '#0e8fb8', dot: '#22b0d8', bar: '#d6ff3d', zh: '+1命!', en: '+1 LIFE!', sfx: 'zap' },
+  heart: { dur: 2.6, hit: 0.5, h: 300, bg: '#d61f55', dot: '#f04377', bar: '#ffffff', zh: '爱炸啦!', en: 'BOOM!', sfx: 'smash' },
+  airdrop: { dur: 3, hit: 0.44, h: 320, bg: '#ff8a1f', dot: '#ffab3d', bar: '#2a2140', zh: '黄金!', en: 'BOSS!', sfx: 'jackpot' },
 };
-const MEGA = { dur: 1.8, zh: '巨人!', en: 'GIANT!' };
+const MEGA = { dur: 1.4, zh: '巨人!', en: 'GIANT!' };
 // ———————— 像素化 ————————
 /** 亮色 → 暗部色；没有暗部的颜色单列在后面 */
 const DARK = { '#ffd0a6': '#e8a077', '#ff3d7f': '#b81f5c', '#ffe28a': '#e0b04a', '#ff9cc6': '#e06a9e', '#ffcf3a': '#e8982a', '#cfa4ff': '#9a6ae0', '#b77cff': '#8448d8', '#a9743f': '#7a4d28', '#ff4d4f': '#b82a3c', '#d9deea': '#98a2c0', '#2a2f55': '#1f2245', '#7dff5a': '#3fbf3f', '#ffe03a': '#f0a020', '#ff8fbc': '#d85c94', '#ff3d6e': '#bd1c4c', '#c4123f': '#8a0c2c', '#c9f3ff': '#86c4e6', '#ffc53d': '#e08a1e', '#c98a4b': '#96602f', '#e0a463': '#b4763c', '#4a4058': '#332a44', '#2bb653': '#1c8440', '#ffa62b': '#d8761c', '#fff04a': '#f0b428' };
@@ -32,10 +32,10 @@ class Pen {
   constructor(c) { this.c = c; this.pass = 1; }
   sticker(fn) { this.pass = 0; fn(); this.pass = 1; fn(); }
   at(x, y, r, sx, sy, fn) { const c = this.c; c.save(); c.translate(x, y); c.rotate(r); c.scale(sx, sy); fn(); c.restore(); }
-  shape(path, fill, lw = 10) { if (lw) lw = Math.max(lw, 9); const c = this.c; c.beginPath(); path(c); if (!this.pass) { c.lineWidth = lw + 26; c.strokeStyle = '#fff'; c.stroke(); return; } c.fillStyle = fill; c.fill(); if (lw) { c.lineWidth = lw; c.strokeStyle = INK; c.stroke(); } }
+  shape(path, fill, lw = 10) { if (lw) lw = Math.max(lw, 11); const c = this.c; c.beginPath(); path(c); if (!this.pass) { c.lineWidth = lw + 26; c.strokeStyle = '#fff'; c.stroke(); return; } c.fillStyle = fill; c.fill(); if (lw) { c.lineWidth = lw; c.strokeStyle = INK; c.stroke(); } }
   /** 只在本体层出现的细节 */
   fill(path, color) { if (!this.pass) return; const c = this.c; c.beginPath(); path(c); c.fillStyle = color; c.fill(); }
-  line(path, w, color = INK) { if (!this.pass) return; w = Math.max(w, 7); const c = this.c; c.beginPath(); path(c); c.lineWidth = w; c.strokeStyle = color; c.stroke(); }
+  line(path, w, color = INK) { if (!this.pass) return; w = Math.max(w, 9); const c = this.c; c.beginPath(); path(c); c.lineWidth = w; c.strokeStyle = color; c.stroke(); }
   limb(a, w, color) { const c = this.c, d = () => { c.beginPath(); c.moveTo(a[0], a[1]); c.quadraticCurveTo(a[2], a[3], a[4], a[5]); }; for (const [lw, s] of this.pass ? [[w + 18, INK], [w, color]] : [[w + 44, '#fff']]) { d(); c.lineWidth = lw; c.strokeStyle = s; c.stroke(); } }
   ball(x, y, r, fill, lw = 10, ry = r) { this.shape(c => c.ellipse(x, y, r, ry, 0, 0, TAU), fill, lw); }
   eye(x, y, r, dx, dy, pr = 0.42) { this.ball(x, y, r, '#fff', 9); this.fill(c => c.arc(x + dx * r * 0.5, y + dy * r * 0.5, r * pr, 0, TAU), INK); this.fill(c => c.arc(x + dx * r * 0.5 - r * 0.13, y + dy * r * 0.5 - r * 0.15, r * 0.13, 0, TAU), '#fff'); }
@@ -162,7 +162,7 @@ export class Cutin {
   zone() { return ['choose', 'judge', 'reset', 'special'].includes(this.G.dir.phase) ? 0.322 : 0.63; }
   draw() {
     const a = this.cur; if (this.cv.hidden !== !a) this.cv.hidden = !a; if (!a) { this.last = ''; return; }
-    const V = this.G.view, u = V.w / PW, k = Math.max(2, Math.min(6, Math.ceil(u * Math.min(devicePixelRatio || 1, 2)))); this.cv.style.transform = `translateY(${(Math.round((a.y * V.h / u) - PH / 2) * u).toFixed(1)}px)`;
+    const V = this.G.view, u = V.w / PW, k = Math.max(2, Math.min(8, Math.ceil(u * Math.min(devicePixelRatio || 1, 2)))); this.cv.style.transform = `translateY(${(Math.round((a.y * V.h / u) - PH / 2) * u).toFixed(1)}px)`;
     // 只在换帧时重画
     const f = Math.floor(a.t * FPS), key = [a.key, this.no, f, a.n, k].join(); if (key === this.last) return; this.last = key; this.frame({ ...a, t: f / FPS + 0.004 }, k);
   }
@@ -179,34 +179,35 @@ export class Cutin {
     for (let y = 0, n = 0; y < PH - 2; y++) for (let x = 0; x < PW - 1; x++, n = y * PW + x) { const q = SHADE[b[n]]; if (q && (b[n + PW] === ink || b[n + PW * 2] === ink || b[n + 1] === ink)) b[n] = q; }
   }
   rect(x, y, w, h, v) { const x1 = Math.min(PW, x + w), y1 = Math.min(PH, y + h); for (let j = Math.max(0, y); j < y1; j++) for (let i = Math.max(0, x); i < x1; i++) this.b[j * PW + i] = v; }
+  width(str) { return [...str].reduce((n, ch) => n + (GLYPH[ch] || GLYPH[' '])[0], 0); }
   /** 点阵字：居中于 (cx,cy)，逐字按坡度上下错位；下半截换色，粗描边带底厚 */
   glyphs(str, cx, cy, z, top, low, slope) {
     const B = z === 1 ? 1 : 0, w = [...str].reduce((n, ch) => n + (GLYPH[ch] || GLYPH[' '])[0] * z + B, 0), L = []; let x = Math.round(cx - w / 2); for (const ch of str) { const g = GLYPH[ch] || GLYPH[' '], y = Math.round(cy - ROWS * z / 2 + slope * (x + g[0] * z / 2 - cx)); for (let r = 0; r < ROWS; r++) for (let i = 0; i < g[0]; i++) if (g[r + 1] >> (g[0] - 1 - i) & 1) L.push([x + i * z, y + r * z, r]); x += g[0] * z + B; }
-    const o = z > 1 ? 2 : 1; for (const [X, Y] of L) this.rect(X - o, Y - o, z + B + o * 2, z + o * 2 + o, 1); for (const [X, Y, r] of L) this.rect(X, Y, z + B, z, r > ROWS * 0.55 ? low : top);
+    const o = 1; for (const [X, Y] of L) this.rect(X - o, Y - o, z + B + o * 2, z + o * 2 + o, 1); for (const [X, Y, r] of L) this.rect(X, Y, z + B, z, r > ROWS * 0.55 ? low : top);
   }
   words(a) {
-    const { cfg, s, t, dur } = a, lang = this.G.hud.lang || 'both', many = a.id === 'battery' && a.gain > 1, en = many ? `+${Math.min(a.gain, 99)} LIVES!` : cfg.en, zh = many ? `多${Math.min(a.gain, 99)}条命!` : cfg.zh, out = inQ(seg(t, dur - 0.2, dur)), after = t - a.hitT - (a.id === 'mirror' ? 0.2 : 0); if (after < 0) return;
-    const X = PW / 2 + s * (238 + out * 1300) / PX, Y = PH / 2 - 238 / PX * SL, z0 = (lang === 'en' ? 9 : zh.length) <= 3 ? 3 : 2, z = z0 + (after < 0.05 ? 2 : after < 0.1 ? 1 : 0), slope = -SL * s, hop = after > 0.1 && Math.floor(t * 6) % 2, tint = idx(cfg.bar === '#2a2140' || cfg.bar === '#ffffff' ? '#ffe03a' : cfg.bar), white = idx('#ffffff'), soft = idx(cfg.bar === '#ffffff' ? '#ffd9e6' : '#ffd23a');
-    if (lang === 'en') { const L = en.length > 8 ? en.split(' ') : [en]; L.forEach((l, i) => this.glyphs(l, X, Y + (i - (L.length - 1) / 2) * 24 - hop, z, i ? tint : white, i ? tint : soft, slope)); return; }
-    this.glyphs(zh, X, Y - (lang === 'both' ? (z0 > 2 ? 2 : 5) : 0) - hop, z, white, soft, slope); if (lang === 'both' && after > 0.1) this.glyphs(en, X, Y + (z0 > 2 ? 20 : 15), 1, tint, tint, slope);
+    const { cfg, s, t, dur } = a, lang = this.G.hud.lang || 'both', many = a.id === 'battery' && a.gain > 1, en = many ? `+${Math.min(a.gain, 99)} LIVES!` : cfg.en, zh = many ? `+${Math.min(a.gain, 99)}命!` : cfg.zh, out = inQ(seg(t, dur - 0.2, dur)), after = t - a.hitT - (a.id === 'mirror' ? 0.2 : 0); if (after < 0) return;
+    const X = PW / 2 + s * (238 + out * 1300) / PX, Y = PH / 2 - 238 / PX * SL, z0 = lang === 'en' && en.split(' ').some(l => this.width(l) > 35) ? 1 : 2, z = z0 + (after < 0.09 ? 1 : 0), slope = -SL * s, hop = after > 0.1 && Math.floor(t * 6) % 2, tint = idx(cfg.bar === '#2a2140' || cfg.bar === '#ffffff' ? '#ffe03a' : cfg.bar), white = idx('#ffffff'), soft = idx(cfg.bar === '#ffffff' ? '#ffd9e6' : '#ffd23a');
+    if (lang === 'en') { const L = en.split(' '); L.forEach((l, i) => this.glyphs(l, X, Y + (i - (L.length - 1) / 2) * 20 + (L.length - 1) * 4 - hop, z, i ? tint : white, i ? tint : soft, slope)); return; }
+    this.glyphs(zh, X, Y - (lang === 'both' ? 4 : 0) - hop, z, white, soft, slope); if (lang === 'both' && after > 0.1) this.glyphs(en, X, Y + 11, 1, tint, tint, slope);
   }
-  plate({ x, y, w }) { const v = idx('#ffffff'); this.rect(x - 1, y - 1, w + 2, 16, 1); this.rect(x, y, w, 14, v); this.rect(x + 1, y + 1, w - 2, 12, 1); }
+  plate({ x, y, w }) { const v = idx('#ffffff'); this.rect(x - 1, y - 1, w + 2, 13, 1); this.rect(x, y, w, 11, v); this.rect(x + 1, y + 1, w - 2, 9, 1); }
   /** 送礼人名字要认得清，用全分辨率画 */
-  name(o, { x, y, w, nm, num, f, bump }, k) { const u = k / PX; o.textBaseline = 'middle'; o.textAlign = 'left'; o.fillStyle = '#fff'; o.font = `700 ${f * u}px ${FONT}`; o.fillText(nm, (x + 4) * k, (y + 7.3) * k); if (num) { o.textAlign = 'right'; o.fillStyle = '#ffcf3a'; o.font = `400 ${(bump ? 48 : 36) * u}px "Press Start 2P"`; o.fillText(num, (x + w - 3) * k, (y + 7.6) * k); } }
+  name(o, { x, y, w, nm, num, f, bump }, k) { const u = k / PX; o.textBaseline = 'middle'; o.textAlign = 'left'; o.fillStyle = '#fff'; o.font = `700 ${f * u}px ${FONT}`; o.fillText(nm, (x + 4) * k, (y + 5.8) * k); if (num) { o.textAlign = 'right'; o.fillStyle = '#ffcf3a'; o.font = `400 ${(bump ? 48 : 36) * u}px "Press Start 2P"`; o.fillText(num, (x + w - 3) * k, (y + 6) * k); } }
   paint(c, a) {
     const { cfg, t, dur, hitT, s, id } = a, k = t / dur, after = t - hitT, out = inQ(seg(t, dur - 0.2, dur)), L = 1500, big = a.rank >= 2, sh = after > 0 ? Math.exp(-after * 9) * (big ? 24 : 14) : 0, lift = x => -SL * x;
     c.save(); c.translate(Math.sin(t * 91) * sh, Math.cos(t * 83) * sh); c.save(); c.transform(1, -SL * s, 0, 1, 0, 0);
     // 斜切色带：从角色一侧刷进来，朝另一侧抽走
     const band = (y, h, d, col, edge) => { const i = outC(seg(t, d, d + 0.16)), x0 = -L / 2 + out * L, x1 = -L / 2 + i * L; if (x1 <= x0) return false; const f = x => x * s; c.beginPath(); c.moveTo(f(x0), y - h / 2); c.lineTo(f(x1 + 40), y - h / 2); c.lineTo(f(x1 - 40), y + h / 2); c.lineTo(f(x0 - 80), y + h / 2); c.closePath(); if (edge) { c.lineWidth = 36; c.strokeStyle = '#fff'; c.stroke(); c.lineWidth = 12; c.strokeStyle = INK; c.stroke(); } c.fillStyle = col; c.fill(); return true; };
     const h = cfg.h; band(-h / 2 - 26, 40, 0.05, cfg.bar); band(h / 2 + 26, 40, 0.08, INK);
-    if (band(0, h, 0, after >= 0 && after < 0.05 ? '#fff' : cfg.bg, true)) { c.save(); c.clip(); for (let i = 0; i < 11; i++) { const w = 160 + rnd(i) * 340, x = ((rnd(i + 30) * 1700 + t * (1900 + rnd(i + 7) * 1500)) % 1700) - 900, y = Math.round((-h / 2 + rnd(i + 60) * h) / PX) * PX, g = i % 4 ? 6 : 12; c.fillStyle = i % 3 ? cfg.dot : cfg.bar; c.fillRect(s > 0 ? x : -x - w, y, w, g); } c.restore(); }
+    if (band(0, h, 0, after >= 0 && after < 0.05 ? '#fff' : cfg.bg, true)) { c.save(); c.clip(); for (let i = 0; i < 11; i++) { const w = 160 + rnd(i) * 340, x = ((rnd(i + 30) * 1700 + t * (1900 + rnd(i + 7) * 1500)) % 1700) - 900, y = Math.round((-h / 2 + rnd(i + 60) * h) / PX) * PX, g = i % 4 ? PX : PX * 2; c.fillStyle = i % 3 ? cfg.dot : cfg.bar; c.fillRect(s > 0 ? x : -x - w, y, w, g); } c.restore(); }
     c.restore();
     // 角色：弹性滑入，结尾加速冲出
     const e = outBack(seg(t, 0.06, 0.34)), cx = lerp(-900, big ? -300 : -278, e) + out * 1500; c.save(); c.translate(s * cx, (big ? -14 : -4) + lift(cx)); c.scale(s, 1); const Z = [0.9, 0.92, 1, 1, 1][a.rank]; c.scale(Z, Z); ACT[id](this.pen, { t, k, q: t, after, hitT, dur, n: a.gain, mega: a.mega, s }); c.restore();
     if (id === 'airdrop') this.ticks(c, a, out, after); c.restore();
     // 送礼人名牌
-    const i = outBack(seg(t, 0.16, 0.36)); if (i <= 0) return null; const o = this.out, num = a.n > 1 ? '×' + Math.min(a.n, 999) : ''; let f = 50; o.font = `700 50px ${FONT}`; let w1 = o.measureText(a.name).width; if (w1 > 380) { f = 50 * 380 / w1; w1 = 380; } const w = Math.ceil((w1 + (num ? num.length * 36 + 22 : 0)) / PX) + 8, X = 238 + out * 1300 + (1 - i) * 700;
-    return { x: Math.round(PW / 2 + s * X / PX - w / 2), y: Math.round(PH / 2 + (-h / 2 - 34 + lift(238)) / PX) - 8, w, nm: a.name, num, f, bump: this.t - a.bump < 0.12 };
+    const i = outBack(seg(t, 0.16, 0.36)); if (i <= 0) return null; const o = this.out, num = a.n > 1 ? '×' + Math.min(a.n, 999) : ''; let f = 50; o.font = `700 50px ${FONT}`; let w1 = o.measureText(a.name).width; if (w1 > 380) { f = 50 * 380 / w1; w1 = 380; } const w = Math.ceil((w1 + (num ? num.length * 36 + 22 : 0)) / PX) + 7, X = 238 + out * 1300 + (1 - i) * 700;
+    return { x: Math.round(PW / 2 + s * X / PX - w / 2), y: Math.round(PH / 2 + (-h / 2 - 34 + lift(238)) / PX) - 6, w, nm: a.name, num, f, bump: this.t - a.bump < 0.12 };
   }
   ticks(c, a, out, after) { const p = this.pen; for (let i = 0; i < 5; i++) { const u = after - 0.5 - i * 0.12; if (u < 0) continue; const z = 1 + 1.4 * (1 - outC(clamp(u / 0.12))), x = a.s * (212 + out * 1100) + (i - 2) * 100, y = a.cfg.h / 2 + 26 - SL * a.s * x; p.at(x, y, 0, z, z, () => { p.ball(0, 0, 40, '#2bb653', 9); p.line(tick(0, 2, 20), 13, '#fff'); }); } }
 }
