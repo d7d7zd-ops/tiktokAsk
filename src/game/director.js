@@ -20,11 +20,14 @@ const JUDGE = 5.3, AFTER_REPLAY = 8;
 export class Director {
   constructor(o) { Object.assign(this, o); this.r = new Rng(o.seed); this.quiz = new QuizMaster(new Rng(o.seed ^ 0x77777777)); this.game = 0; this.total = 0; this.phase = 'boot'; this.pt = 0; this.force = null; this.log = []; this.dir = null; this.pace = PACE.normal; this.chooseDur = this.pace.choose; }
   bind(live) {
-    live.on('member', m => this.players.join(m.uniqueId, m.nickname, !this.canJoin())); live.on('leave', m => this.players.leave(m.uniqueId)); live.on('chat', m => this.chat(m)); live.on('gift', m => this.gifts.receive(m)); live.on('like', m => this.likes.receive(m));
+    // 只进直播间不算参赛：发 A-D、送礼或点赞才入场。离开直播间的人在本题结束后清走
+    live.on('leave', m => { const p = this.players.map.get(m.uniqueId); if (p) p.act = -99; }); live.on('chat', m => this.chat(m)); live.on('gift', m => { this.gifts.receive(m); this.touch(m); }); live.on('like', m => { this.likes.receive(m); this.touch(m); });
   }
+  /** 记一次动作；没入场的顺便入场 */
+  touch(m) { const p = this.players.map.get(m.uniqueId) || this.players.join(m.uniqueId, m.nickname, !this.canJoin(), m.you); p.act = this.total; return p; }
   canJoin() { return this.phase === 'boot' || this.phase === 'intro' || this.phase === 'podium' || (this.round === 1 && ['rule', 'show', 'choose', 'replay'].includes(this.phase)); }
   chat(m) {
-    const c = parseChoice(m.comment); this.hud.feed(m, c); if (c < 0) return; let p = this.players.map.get(m.uniqueId); if (!p) p = this.players.join(m.uniqueId, m.nickname, !this.canJoin(), m.you); if (this.phase !== 'choose' && this.phase !== 'replay') return; const was = p.choice; this.players.choose(p, c, this.boxMode); if (was !== c && p.you) this.audio.play('jump');
+    const c = parseChoice(m.comment); this.hud.feed(m, c); if (c < 0) return; const p = this.touch(m); if (this.phase !== 'choose' && this.phase !== 'replay') return; const was = p.choice; this.players.choose(p, c, this.boxMode); if (was !== c && p.you) this.audio.play('jump');
   }
   enter(phase) {
     this.phase = phase; this.pt = 0; const { theatre: S, arena: A, players: P, audio, view, live, hud } = this; const f = this['on_' + phase]; f?.call(this, S, A, P, audio, view, live, hud); hud.phase(phase, this);
@@ -54,7 +57,7 @@ export class Director {
   }
   exec(i, gim) { const d = this.arena.execute(i, gim); this.dead += this.players.kill(i, gim, d); }
   on_reveal(S, A, P, audio) { audio.bgm = 'calm'; this.view.beat = 0; this.view.push = 0; S.lvl.visible = true; S.cam(q0(this)); S.curtain(1); this.live.phase('reveal', {}); for (const p of P.list) if (p.pass > 0) p.pass--; this.rev = (this.q.reveal || 4.5) + this.pace.hold; this.hud.ask(TEXT[this.q.id].why(this.q), true, HIGH.has(this.q.id)); A.showHolo(false); A.plats[this.q.correct].holoTo = 1; }
-  on_reset(S, A, P, audio) { S.curtain(0); S.bubble(null); S.spotTo = 0; S.darkTo = 0; A.bridge(true); A.rebuild(); A.showHolo(false); audio.play('gear'); P.sealed.clear(); for (const p of P.list) { if (p.goldLeft > 0) p.goldLeft--; p.happy = p.scared = false; if (p.state !== 'dead') P.go(p, -1); } }
+  on_reset(S, A, P, audio) { S.curtain(0); S.bubble(null); S.spotTo = 0; S.darkTo = 0; A.bridge(true); A.rebuild(); A.showHolo(false); audio.play('gear'); P.sealed.clear(); P.sweep(this.total, new Set([...this.gifts.queue, ...this.gifts.wait].map(w => w.uid))); for (const p of P.list) { if (p.goldLeft > 0) p.goldLeft--; p.happy = p.scared = false; if (p.state !== 'dead') P.go(p, -1); } }
   on_podium(S, A, P, audio) { for (const p of P.list) p.wandsOld = p.wands || 0;
     S.clear(); S.setStage('arcade'); S.bubble(null); S.curtain(1); audio.play('fanfare'); const alive = P.list.filter(p => p.state === 'alive'), pool = alive.length ? alive : P.list; this.champs = pool.slice().sort((a, b) => b.gameScore - a.gameScore || b.you - a.you).slice(0, 3); this.survivors = alive.length; for (const p of alive) { p.wins++; p.happy = true; }
     [[0, 2.1, 0xffc53d], [-4.6, 1.4, 0xd3d9f2], [4.6, 1.05, 0xe0905a]].forEach(([x, h, c], i) => { if (!this.champs[i]) return; const v = Math.round(h / 0.35); S.vox('pod' + i, () => new Vox().box(-6, 0, -5, 12, v, 10, c).box(-6, v - 1, -5, 12, 1, 10, 0xffffff), { s: 0.35, anchor: [0, 0, 0] }, x, 0, 0); S.mesh(`txt:${i + 1}:0x2a2140`, Math.min(1.3, h * 0.6), x, h * 0.42, 1.85); });

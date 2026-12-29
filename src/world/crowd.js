@@ -66,22 +66,24 @@ const ghostGeo = () => {
 /** 实例化人群：每种造型一个 draw call，四肢动作在顶点着色器内完成 */
 export class Crowd {
   constructor(scene, cap = 220) {
+    const all = cap * 5; // 幽灵、纸箱、标记不分造型，单独给足数量
     const mat = makeVox({ crowd: true, roughness: 0.55 }), dep = crowdDepthMaterial();
     this.b = {};
     for (const n of SKINS) this.b[n] = new Batch(scene, geoCached('sk' + n, () => SKIN[n]().geo({ s: S, anchor: [0, 0, 0], jitter: 0.03 })), mat, cap, dep);
-    this.box = new Batch(scene, geoCached('carton', boxGeo), mat, cap, dep);
-    this.crown = new Batch(scene, geoCached('crownW', crownGeo), mat, 24, dep);
+    this.box = new Batch(scene, geoCached('carton', boxGeo), mat, all, dep);
+    this.crown = new Batch(scene, geoCached('crownW', crownGeo), mat, 60, dep);
     const gm = makeVox({ crowd: true, transparent: true, opacity: 0.5, depthWrite: false, roughness: 0.3 });
     gm.userData.u.uAdd.value.setRGB(0.1, 0.22, 0.34);
-    this.ghost = new Batch(scene, geoCached('ghostW', ghostGeo), gm, cap, null, false);
+    this.ghost = new Batch(scene, geoCached('ghostW', ghostGeo), gm, all, null, false);
     this.ghost.mesh.renderOrder = 5;
     const sm = makeVox({ crowd: true, transparent: true, opacity: 0.2, depthWrite: false, roughness: 0.1 }); sm.userData.u.uAdd.value.setRGB(0.02, 0.16, 0.24);
-    this.shield = new Batch(scene, geoCached('shieldW', () => { const v = new Vox(); v.ball(-0.5, 7.5, -0.5, 8.2, 9.2, 8.2, 0x7fefff); for (const q of [...v.m.values()]) if (v.has(q.x + 1, q.y, q.z) && v.has(q.x - 1, q.y, q.z) && v.has(q.x, q.y + 1, q.z) && v.has(q.x, q.y - 1, q.z) && v.has(q.x, q.y, q.z + 1) && v.has(q.x, q.y, q.z - 1)) q.in = 1; return v.geo({ s: S, anchor: [0, 0, 0], ao: 0 }); }), sm, cap, null, false); this.shield.mesh.renderOrder = 6;
-    this.halo = new Batch(scene, geoCached('haloW', () => { const v = new Vox(); for (let x = -6; x < 6; x++) for (let z = -6; z < 6; z++) { const d = Math.hypot(x + 0.5, z + 0.5); if (d < 5.2 && d > 3.9) v.set(x, 0, z, 0xffd23d, { g: 0.22 }); } return v.geo({ s: S, anchor: [0, 0, 0], ao: 0 }); }), mat, 700, null, false);
-    this.tick = new Batch(scene, geoCached('tickW', () => { const v = new Vox(); for (const [x, y] of [[-4, 3], [-3, 2], [-2, 1], [-1, 0], [0, 1], [1, 2], [2, 3], [3, 4]]) v.box(x, y, -1, 1, 3, 2, 0x2fc45f, { g: 0.12 }); return v.geo({ s: S, anchor: [0, 0, 0], ao: 0 }); }), mat, cap, null, false);
+    this.shield = new Batch(scene, geoCached('shieldW', () => { const v = new Vox(); v.ball(-0.5, 7.5, -0.5, 8.2, 9.2, 8.2, 0x7fefff); for (const q of [...v.m.values()]) if (v.has(q.x + 1, q.y, q.z) && v.has(q.x - 1, q.y, q.z) && v.has(q.x, q.y + 1, q.z) && v.has(q.x, q.y - 1, q.z) && v.has(q.x, q.y, q.z + 1) && v.has(q.x, q.y, q.z - 1)) q.in = 1; return v.geo({ s: S, anchor: [0, 0, 0], ao: 0 }); }), sm, all, null, false); this.shield.mesh.renderOrder = 6;
+    this.halo = new Batch(scene, geoCached('haloW', () => { const v = new Vox(); for (let x = -6; x < 6; x++) for (let z = -6; z < 6; z++) { const d = Math.hypot(x + 0.5, z + 0.5); if (d < 5.2 && d > 3.9) v.set(x, 0, z, 0xffd23d, { g: 0.22 }); } return v.geo({ s: S, anchor: [0, 0, 0], ao: 0 }); }), mat, all * 2, null, false);
+    this.tick = new Batch(scene, geoCached('tickW', () => { const v = new Vox(); for (const [x, y] of [[-4, 3], [-3, 2], [-2, 1], [-1, 0], [0, 1], [1, 2], [2, 3], [3, 4]]) v.box(x, y, -1, 1, 3, 2, 0x2fc45f, { g: 0.12 }); return v.geo({ s: S, anchor: [0, 0, 0], ao: 0 }); }), mat, all, null, false);
     this.all = [this.halo, this.tick, this.shield, ...Object.values(this.b), this.box, this.crown, this.ghost];
   }
-  begin() { for (const b of this.all) b.mesh.count = 0; }
+  /** shadow=false：人很多时关掉小人投影，少画一半三角形 */
+  begin(shadow = true) { for (const b of this.all) b.mesh.count = 0; if (shadow !== this.sh) { this.sh = shadow; for (const b of [...Object.values(this.b), this.box]) b.mesh.castShadow = shadow; } }
   add(e) { this.b[e.skin].push(e); if (e.crown) this.addCrown(e); }
   addCrown(e) { const h = CROWN_Y[e.skin] || 1.8, s = e.s || 1; this.crown.push({ ...e, y: e.y + h * s * (e.sy || 1), z: e.z + Math.sin(e.rx || 0) * h * s, s: s * 1.15, leg: 0, al: 0, ar: 0, head: 0 }); }
   end() { for (const b of this.all) b.flush(); }

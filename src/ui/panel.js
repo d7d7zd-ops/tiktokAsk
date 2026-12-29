@@ -16,7 +16,7 @@ export function buildPanel(root, G) {
     <label class="row" for="lk"><span>点赞目标（满了重播题目）</span><output id="lko">600</output></label><input type="range" id="lk" min="100" max="5000" step="100" value="600"><div class="btns"><button type="button" id="lkb">点赞 ×50</button></div></section>
   <section><h2>送礼物</h2><div id="gl2">${Object.entries(GIFTS).map(([k, g]) => `<button type="button" data-gift="${k}"><img class="ico" alt="" src="${iconURL(g.icon, g.color)}"><span><b>${g.name}</b><small>${g.tip}</small></span><span>${g.cost} 钻</span></button>`).join('')}</div><div class="btns"><button type="button" id="mg">观众随机送礼：开</button></div></section>
   <section><h2>模拟直播间</h2>
-    <label class="row" for="vw"><span>观众人数</span><output id="vwo">70</output></label><input type="range" id="vw" min="10" max="180" step="5" value="70">
+    <label class="row" for="vw"><span>观众人数</span><output id="vwo">70</output></label><input type="range" id="vw" min="10" max="500" step="10" value="70">
     <label class="row" for="lv"><span>下一题指定关卡</span></label><select id="lv"><option value="">随机（按难度曲线）</option>${Object.entries(META).map(([k, [n, r]]) => `<option value="${k}">第${r}关池 · ${n}</option>`).join('')}</select>
     <div class="btns"><button type="button" id="skip">跳到下一拍</button><button type="button" id="pause">暂停</button><button type="button" id="speed">速度 1×</button></div></section>
   <section><h2>画面</h2><div class="btns"><button type="button" id="snd">声音：开</button><button type="button" id="fd">模拟公屏：开</button><button type="button" id="ql">画质：自动</button></div><p class="hint">H 键隐藏控制台，开播时只留竖屏画面。</p></section>
