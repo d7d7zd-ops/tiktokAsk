@@ -42,7 +42,7 @@ export class Players {
   }
   /** 拥挤时普通小人缩小；自己、送过礼的人、戴皇冠的保持原大小 */
   crowdScale(p) { if (p.you || p.crown || p.solo || p.shield > 0 || p.wands > 0 || p.goldLeft > 0 || p.sk === undefined) return 1; const f = p.state === 'ghost' ? Math.sqrt(36 / Math.max(36, this.occ[p.sk].size)) : DENSE[this.lv[p.sk]]; return Math.min(1, Math.max(0.46, f * 1.25)); }
-  leave(uid) { const q = this.map.get(uid); if (q) this.bank.set(uid, { skin: q.skin, color: q.color, wins: q.wins, shield: q.shield || 0, died: q.state === 'alive' ? -1 : this.game }); this.drop(uid); }
+  leave(uid) { const q = this.map.get(uid); if (q) this.bank.set(uid, { skin: q.skin, color: q.color, wins: q.wins, shield: q.shield || 0, died: q.state === 'alive' ? -1 : this.game, pass: q.pass || 0, goldLeft: q.goldLeft || 0 }); this.drop(uid); }
   drop(uid) { const p = this.map.get(uid); if (!p) return; this.free(p); this.map.delete(uid); this.list.splice(this.list.indexOf(p), 1); }
   key(p, at) { return p.state === 'ghost' ? (at < 0 ? 'gc' : 'g' + at) : at < 0 ? 'c' : at; }
   free(p) { if (p.sk !== undefined) { const m = this.occ[p.sk]; if (m.get(p.si) === p) m.delete(p.si); } }

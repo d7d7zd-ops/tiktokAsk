@@ -59,8 +59,13 @@ export class Hud {
   double() { this.db?.remove(); const e = (this.db = el('dbl', this.root)), zh = this.lang !== 'en'; e.append(pixText(zh ? '双倍分!' : 'DOUBLE!', 3, '#ffffff', '#ffcf3a')); if (this.lang === 'both') e.append(pixText('DOUBLE POINTS!', 1, '#ffe28a', '#ffe28a')); }
   /** 等待大厅：标题、入场方法和人数，挂在幕布上 */
   lobby() {
-    const e = (this.lo = el('lobby', this.root)), zh = this.lang !== 'en', en = this.lang !== 'zh'; e.append(pixText(zh ? '等待玩家加入' : 'WAITING', 2, '#ffffff', '#ffcf3a')); const c = el('lc', e); LETTERS.forEach((l, i) => { const b = el('', c, 'b'); b.textContent = l; b.style.background = hex(TEAM[i]); });
-    if (zh) el('lz', e, 'p').textContent = '发一个字母，马上入场'; if (en) el('le', e, 'p').textContent = 'Type a letter to join'; this.ln = el('ln', e); img('heart', 'red', this.ln); this.lnn = el('', this.ln, 'b'); this.lk = el('lk', e, 'p');
+    const e = (this.lo = el('lobby', this.root)), zh = this.lang !== 'en', en = this.lang !== 'zh'; this.lh = el('lh', e); this.lw = null; const c = el('lc', e); LETTERS.forEach((l, i) => { const b = el('', c, 'b'); b.textContent = l; b.style.background = hex(TEAM[i]); });
+    if (zh) el('lz', e, 'p').textContent = '发一个字母，马上入场'; this.le = en ? el('le', e, 'p') : null; this.ln = el('ln', e); img('heart', 'red', this.ln); this.lnn = el('', this.ln, 'b'); this.lk = el('lk', e, 'p'); this.wait(0, false);
+  }
+  /** 大厅标题：没人时等待，有人后倒数 n 秒；hold 为等主播点开始 */
+  wait(n, hold) {
+    const k = n + '|' + hold; if (!this.lo || this.lw === k) return; this.lw = k; const zh = this.lang !== 'en';
+    this.lh.replaceChildren(pixText(n ? (zh ? n + '秒后开始' : 'START IN ' + n) : hold ? (zh ? '准备开始' : 'GET READY') : zh ? '等待玩家加入' : 'WAITING', 2, '#ffffff', n && n <= 3 ? '#ff7a5c' : '#ffcf3a')); if (this.le) this.le.textContent = 'Type a letter to join' + (n && zh ? ` · starts in ${n}s` : '');
   }
   lone(ps) { this.flash(ps.length === 1 ? 'SOLO!' : 'LAST ' + ps.length, 'gold'); }
   /** 题目文字：读题时居中大字，演题和抢台时停在舞台上方；why=true 为揭晓解释 */

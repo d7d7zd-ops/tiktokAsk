@@ -48,7 +48,7 @@ export class MockLive extends LiveSource {
     this.t += dt;
     if (this.gifting && this.v.length && this.t > this.nextGift) { const r = this.r, id = ['wand', 'mirror', 'battery', 'heart', 'airdrop'][r.weighted([64, 13, 11, 5, 3])], v = r.pick(this.v); this.nextGift = this.t + r.f(3, 9); this.emit('gift', { uniqueId: v.uniqueId, nickname: v.nickname, gift: id, repeatCount: id === 'wand' ? r.pick([1, 1, 3, 5, 10]) : 1 }); }
     if (this.v.length && this.t > this.nextLike) { const r = this.r, v = r.pick(this.v); this.nextLike = this.t + r.f(0.5, 1.5) * 150 / this.v.length; this.emit('like', { uniqueId: v.uniqueId, nickname: v.nickname, likeCount: r.i(3, 15) }); }
-    if (this.v.length < this.target && this.r.chance(Math.min(1, dt * 30))) { for (let k = 0; k < 2 && this.v.length < this.target; k++) this.emit('member', this.add()); } if (this.v.length > this.target) this.emit('leave', this.v.pop());
+    if (this.v.length < this.target && this.r.chance(Math.min(1, dt * 30))) { for (let k = 0; k < 2 && this.v.length < this.target; k++) this.emit('member', this.add()); } if (this.v.length > this.target) { const v = this.v.pop(); this.q = this.q.filter(m => m.v !== v); this.emit('leave', v); }
     if (this.waiting && this.v.length && this.r.chance(dt * 3)) this.say(this.r.pick(this.v), this.r.pick([...'ABCDabcd'])); // 大厅里陆续有人发弹幕入场
     const due = this.q.filter(m => m.at <= this.t); if (due.length) { this.q = this.q.filter(m => m.at > this.t); due.sort((a, b) => a.at - b.at).forEach(m => this.emit('chat', { uniqueId: m.v.uniqueId, nickname: m.v.nickname, comment: m.comment })); }
   }

@@ -17,8 +17,11 @@ export const PACE = { slow: { name: '慢', rule: 4.2, rate: 0.7, choose: 18, hol
 const HIGH = new Set(['wall', 'pinball', 'shadow']);
 const JUDGE = 5.3, AFTER_REPLAY = 8;
 /** 循环：rule 读题 → show 演题 → choose 抢台 → judge 双段处刑 → reveal 揭秘 → (reset) … → podium */
+/** 等待大厅里有人入场后，几秒自动开局；局中人走光后，等几秒确认再回大厅 */
+const AUTO = 15, GONE = 2;
+
 export class Director {
-  constructor(o) { Object.assign(this, o); this.r = new Rng(o.seed); this.quiz = new QuizMaster(new Rng(o.seed ^ 0x77777777)); this.game = 0; this.total = 0; this.phase = 'boot'; this.pt = 0; this.force = null; this.log = []; this.dir = null; this.pace = PACE.normal; this.chooseDur = this.pace.choose; }
+  constructor(o) { Object.assign(this, o); this.r = new Rng(o.seed); this.quiz = new QuizMaster(new Rng(o.seed ^ 0x77777777)); this.game = 0; this.total = 0; this.phase = 'boot'; this.pt = 0; this.force = null; this.log = []; this.dir = null; this.cd = null; this.hold = this.had = false; this.gone = 0; this.pace = PACE.normal; this.chooseDur = this.pace.choose; }
   bind(live) {
     // 只进直播间不算参赛：发 A-D、送礼或点赞才入场。离开直播间的人在本题结束后清走
     live.on('leave', m => { const p = this.players.map.get(m.uniqueId); if (p) p.act = -99; }); live.on('chat', m => this.chat(m)); live.on('gift', m => { this.gifts.receive(m); this.touch(m); }); live.on('like', m => { this.likes.receive(m); this.touch(m); });
@@ -33,12 +36,26 @@ export class Director {
   }
   /** wait=true 时先进等待大厅，由主播点开始；截图和测试直接开局 */
   start(wait = false) { S0(this); this.enter(wait ? 'lobby' : 'intro'); }
-  /** 主播点“开始游戏” */
-  begin() { if (this.phase !== 'lobby') return; this.wantLobby = false; this.enter('intro'); this.arena.bridge(true); for (const p of this.players.list) if (p.state !== 'dead') this.players.go(p, -1); }
+  /** 还有没有人在场（离开直播间的不算） */
+  here() { return this.players.list.some(p => p.act > -99); }
+  /** 局中人都走了：换到大厅。处刑和揭晓等演完再走；主播在没人时手动开的局不拦 */
+  empty(dt) {
+    if (this.here()) { this.had = true; this.gone = 0; return false; } if (!this.had || !['intro', 'rule', 'show', 'choose', 'replay', 'reset', 'podium'].includes(this.phase) || this.gifts.mirroring || this.gifts.hearting) return false;
+    this.gone += dt; if (this.gone < GONE) return false; this.enter('lobby'); return true;
+  }
+  /** 大厅倒计时：有人就走，人走光就停；主播预约回来的大厅等主播点开始 */
+  countdown(dt) {
+    for (const p of this.players.list.slice()) if (p.act <= -99) this.players.leave(p.id);
+    if (this.hold || !this.players.list.length) this.cd = null; else { const was = Math.ceil(this.cd ?? AUTO + 1); this.cd = (this.cd ?? AUTO) - dt; const now = Math.ceil(this.cd); if (now !== was && now > 0 && now <= 3) this.audio.play('tick', now === 1); }
+    this.hud.wait(this.cd === null ? 0 : Math.max(1, Math.ceil(this.cd)), this.hold); if (this.cd !== null && this.cd <= 0) this.begin();
+  }
+  /** 开局：大厅倒计时走完，或主播点“开始游戏” */
+  begin() { if (this.phase !== 'lobby') return; this.wantLobby = this.hold = false; this.had = false; this.gone = 0; this.enter('intro'); this.arena.bridge(true); for (const p of this.players.list) if (p.state !== 'dead') this.players.go(p, -1); }
   /** 等待大厅：发 A-D 就入场，还能在四座平台上跑着玩，顺便学会操作 */
   on_lobby(S, A, P, audio, view, live, hud) {
-    this.wantLobby = false; this.idle = 0; this.round = 0; const th = THEMES[(this.game + this.themeOff) % THEMES.length]; view.setTheme(th); this.sea.setTheme(th); view.push = 0; view.beat = 0; S.clear(); S.crowd.begin(); S.crowd.end(); S.bubble(null); S.spotTo = 0; S.darkTo = 0; S.setStage('arcade'); S.curtain(0); A.rebuild(); A.setOptions(null); A.showHolo(false); A.bridge(true); P.sealed.clear();
-    for (const p of P.list.slice()) if (this.total - p.act >= 2 && !(p.pass > 0)) P.leave(p.id); P.reset(); for (const p of P.list) { p.solo = false; P.go(p, -1); } audio.bgm = 'calm'; live.phase('lobby', {}); hud.lobby();
+    this.hold = !!this.wantLobby; const away = this.idle >= 2; this.cd = null; P.game = 0; this.wantLobby = false; this.idle = 0; this.round = 0; const th = THEMES[(this.game + this.themeOff) % THEMES.length]; view.setTheme(th); this.sea.setTheme(th); view.push = 0; view.beat = 0; S.clear(); S.crowd.begin(); S.crowd.end(); S.bubble(null); S.spotTo = 0; S.darkTo = 0; S.setStage('arcade'); S.curtain(0); A.rebuild(); A.setOptions(null); A.showHolo(false); A.bridge(true); P.sealed.clear();
+    for (const p of P.list.slice()) if (away || this.total - p.act >= 2) P.leave(p.id); P.reset(); // 连续两题没人答的，全部请回，发一个字母再入场
+    for (const p of P.list) { p.solo = false; P.go(p, -1); } audio.bgm = 'calm'; live.phase('lobby', {}); hud.lobby();
   }
   on_intro(S, A, P) {
     this.game++; this.round = 0; P.game = this.game; this.board.startGame(); this.live.phase('intro', {}); const th = THEMES[(this.game - 1 + this.themeOff) % THEMES.length]; this.view.setTheme(th); this.sea.setTheme(th); S.clear(); S.bubble(null); S.setStage(this.r.pick(['farm', 'tavern', 'factory', 'arcade'])); S.curtain(0); A.rebuild(); A.setOptions(null); A.bridge(false); P.reset(); for (const p of P.list) { p.solo = false; p.wands = Math.max(0, (p.wands || 0) - (p.wandsOld || 0)); p.wandsOld = 0; } this.audio.bgm = 'calm'; this.view.push = 0; this.audio.play('fanfare');
@@ -57,7 +74,7 @@ export class Director {
   on_special(S, A, P) { A.bridge(false); P.sealed.clear(); }
   on_choose(S, A, P, audio) { audio.bgm = 'rush'; A.bridge(true); audio.play('bridge'); A.showHolo(true); audio.play('holo'); if (this.q.hold === 'close') S.curtain(0); this.lastTick = 99; this.hideAt = 0.9; this.live.phase('choose', { quiz: this.q, round: this.tier, dur: this.chooseDur }); }
   on_judge(S, A, P, audio) {
-    audio.bgm = 'none'; audio.play('lock'); A.bridge(false); P.lockBoxes(); this.steps = {}; P.safe = this.q.correct; for (const p of P.list) p.pick = p.choice; this.idle = P.list.some(p => p.pick >= 0) ? 0 : (this.idle || 0) + 1; for (const p of A.plats) p.warn = 1; for (const p of P.list) if (p.state === 'alive') p.scared = p.at >= 0;
+    audio.bgm = 'none'; audio.play('lock'); A.bridge(false); P.lockBoxes(); this.steps = {}; P.safe = this.q.correct; for (const p of P.list) p.pick = p.choice; this.idle = P.list.some(p => p.pick >= 0 || (p.pass > 0 && p.act > -99)) ? 0 : (this.idle || 0) + 1; for (const p of A.plats) p.warn = 1; for (const p of P.list) if (p.state === 'alive') p.scared = p.at >= 0;
     // 发呆没选台的人：由安全岛弹去随机错台（防挂机）；这一题才入场、还没来得及选的人不罚
     const q = this.q; for (const p of P.list) if (p.state === 'alive' && p.at < 0 && !(p.pass > 0) && !(p.born === this.total && p.choice < 0)) { p.box = 0; p.choice = this.r.pick([0, 1, 2, 3].filter(i => i !== q.correct)); P.seat(p, p.choice); const s = P.slot(p); p.fx = { k: 'fly', t: -0.1, a: p.pos.clone(), b: { x: s[0], y: 0, z: s[1] } }; p.path = []; }
     const wrong = [0, 1, 2, 3].filter(i => i !== q.correct), n = P.counts().c; const last = wrong.sort((a, b) => n[b] - n[a] || (b === q.trap) - (a === q.trap))[0]; this.last = last; this.cold = wrong.filter(i => i !== last); this.gims = this.r.sample(GIMMICKS, 3); if (this.forceGim) this.gims[2] = this.forceGim; this.dead = 0;
@@ -75,7 +92,9 @@ export class Director {
     this.pt += dt; const { pt, q, theatre: S, players: P, arena: A, audio, view, hud } = this;
     const acting = this.phase === 'show' || this.phase === 'replay', rate = this.pace.rate, act = (pt - this.openAt) * rate; if ((acting || this.phase === 'choose' || this.phase === 'judge') && this.dir) { const st = acting ? act : this.phase === 'choose' ? q.dur + pt : q.dur + this.chooseDur + pt; if (st > 0) { S.fire(S.cues, st); this.dir.show(st, acting ? dt * rate : dt); } else { this.dir.show(0, dt); } }
     S.tickExtras(t, dt);
+    if (this.empty(dt)) return;
     switch (this.phase) {
+      case 'lobby': this.countdown(dt); break;
       case 'intro': S.crowd.begin(); S.crowd.end(); if (pt > 3.6) this.gap('intro'); break;
       case 'special': if (this.gifts.step(pt, dt)) { this.gifts.finish(); S.curtain(0); this.gap('show'); } break;
       case 'rule': if (pt > this.pace.rule) this.enter('show'); break;
