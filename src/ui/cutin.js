@@ -1,3 +1,5 @@
+import { avatar } from './avatar.js';
+import { TINT } from '../vox/palette.js';
 import { GLYPH, ROWS } from './pixfont.js';
 import { clamp, lerp, seg, outBack, outC, inQ, outElastic, outBounce, damp, TAU } from '../core/ease.js';
 
@@ -12,13 +14,14 @@ export const CUTS = {
   battery: { dur: 2.1, hit: 0.42, h: 280, bg: '#6a2fc0', dot: '#8650dd', bar: '#d6ff3d', zh: '+1命!', en: '+1 LIFE!', sfx: 'smash' },
   heart: { dur: 2.6, hit: 0.44, h: 300, bg: '#e8408c', dot: '#ff6aab', bar: '#ffffff', zh: '复活!', en: 'REVIVE!', sfx: 'burp' },
   airdrop: { dur: 3, hit: 0.42, h: 320, bg: '#c41f3e', dot: '#e23c58', bar: '#2a2140', zh: '霸王!', en: 'KING!', sfx: 'jackpot' },
+  king: { dur: 2.8, hit: 0.46, h: 300, bg: '#3b2a8c', dot: '#5440b5', bar: '#ffcf3a', zh: '新王!', en: 'NEW KING!', sfx: 'win' },
 };
 const MEGA = { dur: 1.4, zh: '巨人!', en: 'GIANT!' };
 // ———————— 像素化 ————————
 /** 亮色 → 暗部色；没有暗部的颜色单列在后面 */
 const DARK = { '#ffd0a6': '#e8a077', '#ff3d7f': '#b81f5c', '#ffe28a': '#e0b04a', '#ff9cc6': '#e06a9e', '#ffcf3a': '#e8982a', '#cfa4ff': '#9a6ae0', '#b77cff': '#8448d8', '#a9743f': '#7a4d28', '#ff4d4f': '#b82a3c', '#d9deea': '#98a2c0', '#2a2f55': '#1f2245', '#7dff5a': '#3fbf3f', '#ffe03a': '#f0a020', '#ff8fbc': '#d85c94', '#ff3d6e': '#bd1c4c', '#c4123f': '#8a0c2c', '#c9f3ff': '#86c4e6', '#ffc53d': '#e08a1e', '#c98a4b': '#96602f', '#e0a463': '#b4763c', '#4a4058': '#332a44', '#2bb653': '#1c8440', '#f4f4ff': '#b4bbe0', '#ffb52e': '#e07a1a', '#ff7fc0': '#d2508f', '#b9793f': '#8a5428', '#8f5a30': '#6a3f20', '#ff9b2f': '#d8701a', '#ff7a1f': '#c8560f', '#4a3d86': '#30265e', '#4fc34f': '#2c8a3a', '#ff7a6e': '#d84a4a', '#ffb9d8': '#e088b4', '#ffe9a8': '#dcae5a', '#dfe3fb': '#a3abd6', '#fff04a': '#f0b428' };
 const FLAT = [INK, '#ffffff', '#231a45', '#ff3040', '#9aa3cf', '#46508a', '#7c1f3c', '#ff6f91', '#ff8f7a', '#58b7ff', '#2bb673', '#d4f4ff', '#5a3420', '#8c5a2c', '#fff0c2', '#4d0a1f', '#ffd9f0', '#ffd23a', '#d9b38c', '#ffd9e6', ...Object.values(CUTS).flatMap(c => [c.bg, c.dot, c.bar])];
-const PAL = [...new Set([...FLAT, ...Object.keys(DARK), ...Object.values(DARK)])], RGB = PAL.map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))), idx = h => PAL.indexOf(h.length === 4 ? '#' + [...h.slice(1)].map(x => x + x).join('') : h) + 1;
+const PAL = [...new Set([...FLAT, ...Object.values(TINT).flat().map(n => '#' + n.toString(16).padStart(6, '0')), ...Object.keys(DARK), ...Object.values(DARK)])], RGB = PAL.map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))), idx = h => PAL.indexOf(h.length === 4 ? '#' + [...h.slice(1)].map(x => x + x).join('') : h) + 1;
 const nearest = (R, G, B) => { let b = 0, m = 1e9; RGB.forEach(([r, g, l], i) => { const d = (r - R) ** 2 * 2 + (g - G) ** 2 * 4 + (l - B) ** 2 * 3; if (d < m) { m = d; b = i; } }); return b + 1; };
 /** 5 位色深查表，避免逐像素找最近色 */
 const LUT = new Uint8Array(32768), SHADE = new Uint8Array(PAL.length + 1), BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
@@ -27,6 +30,12 @@ for (const [a, b] of Object.entries(DARK)) SHADE[idx(a)] = idx(b);
 const RGBA = new Uint32Array([0, ...RGB.map(([r, g, b]) => (255 << 24 | b << 16 | g << 8 | r) >>> 0)]);
 
 const RANK = Object.keys(CUTS), rnd = i => { const x = Math.sin(i * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
+
+/** 点阵字画成独立小画布，给横幅和榜单标题用 */
+export function pixText(str, z, top, low) {
+  const g = [...str].map(ch => GLYPH[ch] || GLYPH[' ']), B = z === 1 ? 1 : 0, w = g.reduce((n, x) => n + x[0] * z + B, 0) + 2, c = document.createElement('canvas'); c.width = w; c.height = ROWS * z + 3; c.className = 'pt z' + z; const o = c.getContext('2d'), each = f => { let x = 1; for (const q of g) { for (let r = 0; r < ROWS; r++) for (let i = 0; i < q[0]; i++) if (q[r + 1] >> (q[0] - 1 - i) & 1) f(x + i * z, 1 + r * z, r); x += q[0] * z + B; } };
+  o.fillStyle = INK; each((x, y) => o.fillRect(x - 1, y - 1, z + B + 2, z + 3)); each((x, y, r) => { o.fillStyle = r > ROWS * 0.55 ? low : top; o.fillRect(x, y, z + B, z); }); return c;
+}
 
 class Pen {
   constructor(c) { this.c = c; this.pass = 1; }
@@ -57,6 +66,8 @@ const chick = (p, q, i) => {
   p.ball(0, 0, 72, '#ffe03a', 11); p.eye(-26, -16, 20, 0.3, -0.2); p.eye(26, -16, 20, -0.3, -0.2); p.poly([[-20, 8], [20, 8], [0, 36]], '#ff9b2f', 9); p.poly([[-34, -62], [34, -62], [6 * (i - 1), -138]], ['#ff3d7f', '#58b7ff', '#7dff5a'][i], 10);
 };
 const halo = (p, y, k) => { const w = 84 * k; p.limb([-w, y, 0, y + 48, w, y], 14, '#ffd23a'); p.limb([-w, y, 0, y - 44, w, y], 14, '#ffd23a'); };
+
+const white = new Map(), tintWhite = a => { let w = white.get(a); if (!w) { w = document.createElement('canvas'); w.width = a.width; w.height = a.height; const g = w.getContext('2d'); g.drawImage(a, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, w.width, w.height); if (white.size > 60) white.clear(); white.set(a, w); } return w; };
 
 const ACT = {
   /** 变大：小河豚猛吸一口气 → 砰，胀成刺球，眼睛都挤成斗鸡眼 */
@@ -152,12 +163,25 @@ const ACT = {
     }));
     if (on && after < 0.9) for (let i = 0; i < 6; i++) { const a = -0.5 - i * 0.42, v = 700 + rnd(i) * 420; p.sticker(() => p.at(Math.cos(a) * v * after, -80 + Math.sin(a) * v * after + 1100 * after * after, after * 11 * (i % 2 ? 1 : -1), 1, 1, () => p.poly([[-50, 10], [-20, -34], [10, -8], [44, -30], [38, 34]], '#ffe9a8', 11))); }
   },
+  /** 今日第一易主：新王从天而降把旧王撞飞，皇冠在空中转几圈，落到新王头上 */
+  king(p, { t, q, after, hitT, e, old, s }) {
+    const c = p.c, on = after > 0, spr = (x, y, r, z, who, sad) => p.at(x, y, r, s, 1, () => { const a = avatar(who.skin, who.color), w = a.width * z, h = a.height * z; c.imageSmoothingEnabled = false; if (!p.pass) { c.fillStyle = '#fff'; for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { c.globalCompositeOperation = 'source-over'; c.drawImage(tintWhite(a), -w / 2 + i * 14, -h + j * 14, w, h); } } else c.drawImage(a, -w / 2, -h, w, h); void sad; });
+    const crown = (x, y, r) => p.at(x, y, r, 1, 1, () => { p.poly([[-62, 26], [-72, -48], [-32, -14], [0, -70], [32, -14], [72, -48], [62, 26]], '#ffcf3a', 12); for (const m of [-34, 0, 34]) p.fill(g => g.arc(m, 6, 9, 0, TAU), RED); });
+    if (on) { c.save(); c.rotate(q * 0.8); for (let i = 0; i < 12; i++) { c.beginPath(); c.moveTo(0, 0); const a = i / 12 * TAU; c.lineTo(Math.cos(a) * 460, Math.sin(a) * 460); c.lineTo(Math.cos(a + 0.26) * 460, Math.sin(a + 0.26) * 460); c.closePath(); c.fillStyle = i % 2 ? '#fff6' : '#ffe03acc'; c.fill(); } c.restore(); }
+    p.sticker(() => { p.shape(g => g.roundRect(-140, 150, 280, 66, 10), '#ff4d4f', 13); p.fill(g => g.rect(-128, 176, 256, 12), '#ffcf3a'); });
+    if (old && after < 1) p.sticker(() => spr(on ? -after * 620 : Math.sin(q * 6) * 6, 152 - (on ? 760 * after - 900 * after * after : 0), on ? -after * 13 : 0, 14, old));
+    const fall = seg(t, hitT - 0.24, hitT), sq = on ? 1 + 0.3 * Math.exp(-after * 8) * Math.cos(after * 34) : 1, hop = after > 0.9 ? Math.abs(Math.sin(q * 9)) * 34 : 0; if (fall > 0) p.sticker(() => p.at(0, 152 - hop, 0, sq, 2 - sq, () => spr(0, lerp(-760, 0, inQ(fall)), 0, 16, e)));
+    const head = e2 => -avatar(e2.skin, e2.color).height * 16; const land = 0.75, u = clamp(after / land), top = 152 + head(e) - hop + 6; if (old || on) p.sticker(() => crown(0, !on ? 152 + avatar(old.skin, old.color).height * -14 + 6 : old ? lerp(152 + head(old), top, u) - Math.sin(u * Math.PI) * 190 : lerp(-620, top, inQ(u)), on && u < 1 ? after * 17 : 0));
+    if (after > land) for (let i = 0; i < 16; i++) { const v = after - land, a = rnd(i) * TAU; p.at(Math.cos(a) * 420 * v + (rnd(i + 7) - 0.5) * 200, -170 - 420 * rnd(i + 3) * v + 700 * v * v, v * 9, 1, 1, () => p.fill(g => g.rect(-11, -11, 22, 22), ['#ff3d7f', '#58b7ff', '#7dff5a', '#ffffff'][i % 4])); }
+  },
 };
 
 export class Cutin {
   constructor(G, root) {
     this.G = G; this.cv = document.createElement('canvas'); this.cv.className = 'cutin'; this.cv.hidden = true; root.insertBefore(this.cv, root.querySelector('.big')); this.out = this.cv.getContext('2d'); this.src = document.createElement('canvas'); this.src.width = PW * SS; this.src.height = PH * SS; this.c = this.src.getContext('2d', { willReadFrequently: true }); this.low = document.createElement('canvas'); this.low.width = PW; this.low.height = PH; this.lc = this.low.getContext('2d'); this.im = this.lc.createImageData(PW, PH); this.px32 = new Uint32Array(this.im.data.buffer); this.b = new Uint8Array(PW * PH); this.pen = new Pen(this.c); this.q = []; this.cur = null; this.t = 0; this.no = 0;
   }
+  /** 今日第一易主：插到最前面播 */
+  crown(e, old) { this.q.push({ key: 'king' + e.id, id: 'king', name: e.name, n: 1, gain: 1, mega: false, at: this.t, rank: RANK.indexOf('king'), e, old }); }
   /** 收到礼物。n 为连击总数，gain 为这次新增。同一人连送同一种礼物只累加数字，不重复排队 */
   push(uid, name, id, n, mega = false, gain = n) {
     const key = uid + id, now = this.t, a = this.cur; if (a && a.key === key && a.t < a.dur * 0.6 && (!mega || a.mega)) { a.n = n; a.gain += gain; a.bump = now; return; }
@@ -165,9 +189,9 @@ export class Cutin {
   }
   update(dt) {
     this.t += dt; const a = this.cur; if (a) { const h = a.t < a.hitT; a.y = damp(a.y, this.zone(), 14, dt); a.t += dt * a.rate; if (h && a.t >= a.hitT) this.G.audio.play(a.cfg.sfx, 1); if (a.t >= a.dur) this.cur = null; }
-    if (this.cur || !this.q.length) return;
+    if (this.cur || !this.q.length || this.G.hud.sp || (this.G.dir.phase === 'podium' && this.G.dir.pt > 0.5)) return; // 点名和局末榜单期间先等着
     // 便宜礼物排太久就不播了（3D 效果和横幅已经给过反馈），贵的一定会播，先播贵的
-    this.q = this.q.filter(x => this.t - x.at < (x.mega ? 15 : [5, 12, 1e9, 1e9, 1e9][x.rank])); if (!this.q.length) return; this.q.sort((x, y) => y.rank - x.rank || x.at - y.at);
+    this.q = this.q.filter(x => this.t - x.at < (x.mega ? 15 : [5, 12, 1e9, 1e9, 1e9, 20][x.rank])); if (!this.q.length) return; this.q.sort((x, y) => y.rank - x.rank || x.at - y.at);
     const x = this.q.shift(), cfg = x.mega ? { ...CUTS[x.id], ...MEGA } : CUTS[x.id], dur = cfg.dur, rate = Math.min(1 + this.q.length * 0.15, 1.6, Math.max(1, dur)); this.no++; this.cur = { ...x, cfg, dur, rate, hitT: dur * cfg.hit, t: 0, s: this.no % 2 ? 1 : -1, y: this.zone(), bump: -9 };
   }
   /** 演题时待在下方平台区，抢台和处刑时待在幕布前，两头都不挡关键信息 */
@@ -215,7 +239,7 @@ export class Cutin {
     if (band(0, h, 0, after >= 0 && after < 0.05 ? cfg.bar : cfg.bg, true)) { c.save(); c.clip(); for (let i = 0; i < 11; i++) { const w = 160 + rnd(i) * 340, x = ((rnd(i + 30) * 1700 + t * (1900 + rnd(i + 7) * 1500)) % 1700) - 900, y = Math.round((-h / 2 + rnd(i + 60) * h) / PX) * PX, g = i % 4 ? PX : PX * 2; c.fillStyle = i % 3 ? cfg.dot : cfg.bar; c.fillRect(s > 0 ? x : -x - w, y, w, g); } c.restore(); }
     c.restore();
     // 角色：弹性滑入，结尾加速冲出
-    const e = outBack(seg(t, 0.06, 0.34)), cx = lerp(-900, big ? -300 : -278, e) + out * 1500; c.save(); c.translate(s * cx, (big ? -14 : -4) + lift(cx)); c.scale(s, 1); const Z = [0.9, 0.92, 1, 1, 1][a.rank]; c.scale(Z, Z); ACT[id](this.pen, { t, k, q: t, after, hitT, dur, n: a.gain, mega: a.mega, s, no: this.no }); c.restore();
+    const e = outBack(seg(t, 0.06, 0.34)), cx = lerp(-900, big ? -300 : -278, e) + out * 1500; c.save(); c.translate(s * cx, (big ? -14 : -4) + lift(cx)); c.scale(s, 1); const Z = [0.9, 0.92, 1, 1, 1, 1][a.rank]; c.scale(Z, Z); ACT[id](this.pen, { t, k, q: t, after, hitT, dur, n: a.gain, mega: a.mega, s, no: this.no, e: a.e, old: a.old }); c.restore();
     if (id === 'airdrop') this.ticks(c, a, out, after); c.restore();
     // 送礼人名牌
     const i = outBack(seg(t, 0.16, 0.36)); if (i <= 0) return null; const o = this.out, num = a.n > 1 ? '×' + Math.min(a.n, 999) : ''; let f = 50; o.font = `700 50px ${FONT}`; let w1 = o.measureText(a.name).width; if (w1 > 380) { f = 50 * 380 / w1; w1 = 380; } const w = Math.ceil((w1 + (num ? num.length * 36 + 22 : 0)) / PX) + 7, X = 238 + out * 1300 + (1 - i) * 700;

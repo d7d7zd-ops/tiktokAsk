@@ -27,19 +27,19 @@ export class Director {
   touch(m) { const p = this.players.map.get(m.uniqueId) || this.players.join(m.uniqueId, m.nickname, !this.canJoin(), m.you); p.act = this.total; return p; }
   canJoin() { return this.phase === 'boot' || this.phase === 'intro' || this.phase === 'podium' || (this.round === 1 && ['rule', 'show', 'choose', 'replay'].includes(this.phase)); }
   chat(m) {
-    const c = parseChoice(m.comment); this.hud.feed(m, c); if (c < 0) return; const p = this.touch(m); if (this.phase !== 'choose' && this.phase !== 'replay') return; const was = p.choice; this.players.choose(p, c, this.boxMode); if (was !== c && p.you) this.audio.play('jump');
+    const c = parseChoice(m.comment); this.hud.feed(m, c); if (c < 0) return; const p = this.touch(m); if (this.phase !== 'choose' && this.phase !== 'replay') return; const was = p.choice; this.players.choose(p, c, this.boxMode); if (was !== p.choice) p.used = this.phase === 'replay' ? this.savedPt : this.pt; if (was !== c && p.you) this.audio.play('jump');
   }
   enter(phase) {
     this.phase = phase; this.pt = 0; const { theatre: S, arena: A, players: P, audio, view, live, hud } = this; const f = this['on_' + phase]; f?.call(this, S, A, P, audio, view, live, hud); hud.phase(phase, this);
   }
   start() { S0(this); this.enter('intro'); }
   on_intro(S, A, P) {
-    this.game++; this.round = 0; const th = THEMES[(this.game - 1 + this.themeOff) % THEMES.length]; this.view.setTheme(th); this.sea.setTheme(th); S.clear(); S.bubble(null); S.setStage(this.r.pick(['farm', 'tavern', 'factory', 'arcade'])); S.curtain(0); A.rebuild(); A.setOptions(null); A.bridge(false); P.reset(); for (const p of P.list) { p.solo = false; p.wands = Math.max(0, (p.wands || 0) - (p.wandsOld || 0)); p.wandsOld = 0; } this.audio.bgm = 'calm'; this.view.push = 0; this.audio.play('fanfare');
+    this.game++; this.round = 0; this.board.startGame(); const th = THEMES[(this.game - 1 + this.themeOff) % THEMES.length]; this.view.setTheme(th); this.sea.setTheme(th); S.clear(); S.bubble(null); S.setStage(this.r.pick(['farm', 'tavern', 'factory', 'arcade'])); S.curtain(0); A.rebuild(); A.setOptions(null); A.bridge(false); P.reset(); for (const p of P.list) { p.solo = false; p.wands = Math.max(0, (p.wands || 0) - (p.wandsOld || 0)); p.wandsOld = 0; } this.audio.bgm = 'calm'; this.view.push = 0; this.audio.play('fanfare');
   }
   /** 读题：幕布关着，先用一句话说清楚要看什么 */
   on_rule(S, A, P, audio) {
     this.round++; this.total++; const q = (this.q = this.quiz.next(this.round, this.force)); this.force = null; this.boxMode = this.round === ROUNDS;
-    this.chooseDur = this.pace.choose; this.replayed = false; this.gifts.onRound(); P.sealed.clear(); this.log.push({ n: this.total, id: q.id, name: q.name, letter: q.correct, key: q.key }); S.clear(); S.setStage(q.set); this.dir = PLAY[q.id](S, q); this.holdCam = { ...this.view.tcTo, ...(S.tiltTo ? { pitch: S.tiltTo + 0.34 } : {}) }; S.bubble(q.ask); S.curtain(0); this.openAt = 0.35; A.bridge(false); audio.play('pop'); S.lvl.visible = false; S.crowd.begin(); S.crowd.end(); this.hud.ask(TEXT[q.id].ask(q), false, HIGH.has(q.id)); A.showHolo(false); A.setOptions(q.options); audio.bgm = 'calm'; for (const p of P.list) { p.choice = -1; p.happy = p.scared = false; p.box = 0; }
+    this.chooseDur = this.pace.choose; this.replayed = false; this.gifts.onRound(); P.sealed.clear(); this.log.push({ n: this.total, id: q.id, name: q.name, letter: q.correct, key: q.key }); S.clear(); S.setStage(q.set); this.dir = PLAY[q.id](S, q); this.holdCam = { ...this.view.tcTo, ...(S.tiltTo ? { pitch: S.tiltTo + 0.34 } : {}) }; S.bubble(q.ask); S.curtain(0); this.openAt = 0.35; A.bridge(false); audio.play('pop'); S.lvl.visible = false; S.crowd.begin(); S.crowd.end(); this.hud.ask(TEXT[q.id].ask(q), false, HIGH.has(q.id)); A.showHolo(false); A.setOptions(q.options); audio.bgm = 'calm'; for (const p of P.list) { p.choice = -1; p.used = 0; p.happy = p.scared = false; p.box = 0; }
   }
   on_show(S) { S.lvl.visible = true; S.curtain(1); this.live.phase('show', { dur: this.q.dur / this.pace.rate }); }
   /** 点赞奖励：倒计时暂停，把题目从头再演一遍；期间仍可改选 */
@@ -50,16 +50,16 @@ export class Director {
   on_special(S, A, P) { A.bridge(false); P.sealed.clear(); }
   on_choose(S, A, P, audio) { audio.bgm = 'rush'; A.bridge(true); audio.play('bridge'); A.showHolo(true); audio.play('holo'); if (this.q.hold === 'close') S.curtain(0); this.lastTick = 99; this.hideAt = 0.9; this.live.phase('choose', { quiz: this.q, round: this.round, dur: this.chooseDur }); }
   on_judge(S, A, P, audio) {
-    audio.bgm = 'none'; audio.play('lock'); A.bridge(false); P.lockBoxes(); this.steps = {}; P.safe = this.q.correct; for (const p of A.plats) p.warn = 1; for (const p of P.list) if (p.state === 'alive') p.scared = p.at >= 0;
+    audio.bgm = 'none'; audio.play('lock'); A.bridge(false); P.lockBoxes(); this.steps = {}; P.safe = this.q.correct; for (const p of P.list) p.pick = p.choice; for (const p of A.plats) p.warn = 1; for (const p of P.list) if (p.state === 'alive') p.scared = p.at >= 0;
     // 发呆没选台的人：由安全岛弹去随机错台（防挂机）
     const q = this.q; for (const p of P.list) if (p.state === 'alive' && p.at < 0 && !(p.pass > 0)) { p.box = 0; p.choice = this.r.pick([0, 1, 2, 3].filter(i => i !== q.correct)); P.seat(p, p.choice); const s = P.slot(p); p.fx = { k: 'fly', t: -0.1, a: p.pos.clone(), b: { x: s[0], y: 0, z: s[1] } }; p.path = []; }
     const wrong = [0, 1, 2, 3].filter(i => i !== q.correct), n = P.counts().c; const last = wrong.sort((a, b) => n[b] - n[a] || (b === q.trap) - (a === q.trap))[0]; this.last = last; this.cold = wrong.filter(i => i !== last); this.gims = this.r.sample(GIMMICKS, 3); if (this.forceGim) this.gims[2] = this.forceGim; this.dead = 0;
   }
   exec(i, gim) { const d = this.arena.execute(i, gim); this.dead += this.players.kill(i, gim, d); }
-  on_reveal(S, A, P, audio) { audio.bgm = 'calm'; this.view.beat = 0; this.view.push = 0; S.lvl.visible = true; S.cam(q0(this)); S.curtain(1); this.live.phase('reveal', {}); for (const p of P.list) if (p.pass > 0) p.pass--; this.rev = (this.q.reveal || 4.5) + this.pace.hold; this.hud.ask(TEXT[this.q.id].why(this.q), true, HIGH.has(this.q.id)); A.showHolo(false); A.plats[this.q.correct].holoTo = 1; }
-  on_reset(S, A, P, audio) { S.curtain(0); S.bubble(null); S.spotTo = 0; S.darkTo = 0; A.bridge(true); A.rebuild(); A.showHolo(false); audio.play('gear'); P.sealed.clear(); P.sweep(this.total, new Set([...this.gifts.queue, ...this.gifts.wait].map(w => w.uid))); for (const p of P.list) { if (p.goldLeft > 0) p.goldLeft--; p.happy = p.scared = false; if (p.state !== 'dead') P.go(p, -1); } }
+  on_reveal(S, A, P, audio) { audio.bgm = 'calm'; this.view.beat = 0; this.view.push = 0; S.lvl.visible = true; S.cam(q0(this)); S.curtain(1); this.live.phase('reveal', {}); for (const p of P.list) if (p.pass > 0) p.pass--; this.rev = (this.q.reveal || 4.5) + this.pace.hold; this.spotAt = 0.9; this.hud.ask(TEXT[this.q.id].why(this.q), true, HIGH.has(this.q.id)); A.showHolo(false); A.plats[this.q.correct].holoTo = 1; }
+  on_reset(S, A, P, audio) { S.curtain(0); S.bubble(null); S.spotTo = 0; S.darkTo = 0; A.bridge(true); A.rebuild(); A.showHolo(false); audio.play('gear'); P.sealed.clear(); P.sweep(this.total, new Set([...this.gifts.queue, ...this.gifts.wait].map(w => w.uid))); for (const p of P.list) { if (p.goldLeft > 0) p.goldLeft--; p.happy = p.scared = false; if (p.state !== 'dead') P.go(p, -1); } this.star = null; this.hud.spot(null); }
   on_podium(S, A, P, audio) { for (const p of P.list) p.wandsOld = p.wands || 0;
-    S.clear(); S.setStage('arcade'); S.bubble(null); S.curtain(1); audio.play('fanfare'); const alive = P.list.filter(p => p.state === 'alive'), pool = alive.length ? alive : P.list; this.champs = pool.slice().sort((a, b) => b.gameScore - a.gameScore || b.you - a.you).slice(0, 3); this.survivors = alive.length; for (const p of alive) { p.wins++; p.happy = true; }
+    S.clear(); S.setStage('arcade'); S.bubble(null); S.curtain(1); audio.play('fanfare'); const alive = P.list.filter(p => p.state === 'alive'); this.champs = this.board.top('game', 3).map(e => ({ ...e, goldLeft: P.map.get(e.id)?.goldLeft || 0 })); this.climbed = false; this.survivors = alive.length; for (const p of alive) { p.wins++; p.happy = true; }
     [[0, 2.1, 0xffc53d], [-4.6, 1.4, 0xd3d9f2], [4.6, 1.05, 0xe0905a]].forEach(([x, h, c], i) => { if (!this.champs[i]) return; const v = Math.round(h / 0.35); S.vox('pod' + i, () => new Vox().box(-6, 0, -5, 12, v, 10, c).box(-6, v - 1, -5, 12, 1, 10, 0xffffff), { s: 0.35, anchor: [0, 0, 0] }, x, 0, 0); S.mesh(`txt:${i + 1}:0x2a2140`, Math.min(1.3, h * 0.6), x, h * 0.42, 1.85); });
     S.spot(0, 4, 0); for (let i = 0; i < 8; i++) S.on(0.5 + i * 0.7, () => { for (let k = 0; k < 26; k++) S.sparks.emit(fx.f(-8, 8), 10.5, fx.f(-1, 4), fx.pick([...TEAM, 0xffffff, 0xff8fbc]), { s: 0.22, flat: 1, life: 3, g: -4, drag: 1.2, v: [fx.f(-2, 2), fx.f(-1, 1), 0], spin: 8 }); this.audio.play('pop'); }); void mesh; void vmesh; A.showHolo(false);
   }
@@ -80,16 +80,25 @@ export class Director {
         once('c1', 1.05, () => this.exec(this.cold[0], this.gims[0])); once('c2', 1.28, () => this.exec(this.cold[1], this.gims[1])); once('push', 1.9, () => { view.push = 1; }); for (let i = 0; i < 4; i++) once('h' + i, 2.0 + i * 0.4, () => { audio.play('heart'); this.pulse = 1; }); this.pulse = Math.max(0, (this.pulse || 0) - dt * 2.6); view.beat = pt > 1.9 && pt < 3.65 ? 0.35 + this.pulse * 0.65 : 0;
         once('d', 3.65, () => { view.push = 0; this.exec(this.last, this.gims[2]); P.liftRest(); }); once('w', 4.15, () => { const p = A.plats[q.correct]; p.warn = 0; p.win = 1; audio.play('fanfare'); this.score(); const c = platPos(q.correct); for (let i = 0; i < 4; i++) this.sparks.burst(c.x + fx.f(-4, 4), 1, c.z + fx.f(-3, 3), [TEAM[q.correct], 0xffffff, 0xffe28a], 16, { speed: 11, s: 0.26, g: -9, drag: 0.8, life: 1.6, delay: i * 0.12 }); }); if (pt >= JUDGE) this.enter('reveal'); break;
       }
-      case 'reveal': { const rt = pt - (q.hold === 'close' ? 0.45 : 0.05); if (rt > 0) this.dir.reveal(rt, dt); if (pt > this.rev + 0.5) this.enter('reset'); break; }
+      case 'reveal': { const rt = pt - (q.hold === 'close' ? 0.45 : 0.05); if (rt > 0) this.dir.reveal(rt, dt); this.spotlight(pt); if (pt > this.rev + 0.5) this.enter('reset'); break; }
       case 'reset': if (pt > 1.7) this.round >= ROUNDS ? this.enter('podium') : this.gap('show'); break;
-      case 'podium': S.fire(S.cues, pt); this.podiumDraw(t); if (pt > 7.5) { S.crowd.begin(); S.crowd.end(); this.enter('intro'); } break;
+      case 'podium': S.fire(S.cues, pt); this.podiumDraw(t); if (pt > 2 && !this.climbed) { this.climbed = true; const rows = this.board.climb(); if (rows.length) hud.climb(rows, this.board.king); } hud.climbStep(pt - 2, i => audio.play(i < 0 ? 'fanfare' : 'count', i)); if (pt > 10) { S.crowd.begin(); S.crowd.end(); this.enter('intro'); } break;
     }
   }
+  /** 揭晓时点名一个人：他的小人变大，横幅念出战绩；换了第一名就播登基动画 */
+  spotlight(pt) {
+    const s = this.star; if (!s || pt < this.spotAt) return; const P = this.players, p = P.map.get(s.id);
+    if (s.kind === 'king') { this.star = null; this.cutin.crown(s.e, s.old); return; }
+    if (this.cutin.cur) { if (pt > this.rev - 1.6) this.star = null; return; }
+    this.star = null; this.hud.spot(s, this.q.correct < 2); this.audio.play(s.kind === 'streak' ? 'count' : 'win', Math.min(11, +s.n || 0)); if (!p || p.state !== 'alive') return;
+    p.starT = P.t + 2.6; p.tagT = P.t + 3; if (p.at >= 0) { const c = platPos(p.at); p.path = [[c.x, c.z + 2.4]]; } this.gifts.ring(p.pos.x, p.pos.z, 0xffc53d);
+  }
   score() {
-    const { q, players: P } = this, win = P.list.filter(p => p.state === 'alive' && p.at === q.correct); for (const p of win) { p.scared = false; p.happy = true; p.gameScore = (p.gameScore || 0) + 100 + Math.max(0, Math.round(20 - (P.t - p.last) * 0.0)); p.score += 100; p.streak = (p.streak || 0) + 1; }
+    const { q, players: P } = this; this.star = this.board.settle(P.list.map(p => ({ p, right: p.pick === q.correct, used: p.used || 0, ghost: p.state === 'ghost' })), this.pace.choose); const hot = P.list.filter(p => (p.streak = this.board.map.get(p.id)?.streak || 0) >= 3).sort((a, b) => b.streak - a.streak).slice(0, 12); for (const p of P.list) p.hot = false; for (const p of hot) p.hot = true; const rk = this.board.ranks(); for (const p of P.list) p.rank = rk.get(p.id) || 0;
+    const win = P.list.filter(p => p.state === 'alive' && p.at === q.correct); for (const p of win) { p.scared = false; p.happy = true; }
     // 幽灵：连对两关复活；若场上已无幸存者，答对一关即可翻盘
     const need = win.length ? 2 : 1; let rev = 0; for (const p of P.list) { if (p.state !== 'ghost') continue; if (p.choice === q.correct) { p.gs++; p.happy = true; if (p.gs >= need) { P.revive(p); rev++; } } else if (p.choice >= 0) p.gs = 0; } if (rev) this.audio.play('revive');
-    if (win.length > 0 && win.length <= 3) { for (const p of win) { p.crown = true; p.solo = true; } this.audio.play('win'); this.hud.lone(win); } this.hud.result(this.dead, win.length, rev);
+    if (win.length > 0 && win.length <= 3) { for (const p of win) p.solo = true; this.audio.play('win'); this.hud.lone(win); } this.hud.result(this.dead, win.length, rev);
   }
 }
 const q0 = d => (d.q.hold === 'close' ? {} : d.holdCam);
