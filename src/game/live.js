@@ -47,7 +47,7 @@ export class MockLive extends LiveSource {
   }
   update(dt) {
     this.t += dt;
-    if (this.gifting && this.v.length && this.t > this.nextGift) { const r = this.r, id = ['wand', 'mirror', 'battery', 'heart', 'airdrop'][r.weighted([64, 13, 11, 5, 3])], v = r.pick(this.v); this.nextGift = this.t + r.f(3, 9); this.emit('gift', { uniqueId: v.uniqueId, nickname: v.nickname, gift: id, repeatCount: id === 'wand' ? r.pick([1, 1, 3, 5, 10]) : 1 }); }
+    if (this.gifting && this.v.length && this.t > this.nextGift) { const r = this.r, id = ['wand', 'pill', 'mirror', 'battery', 'heart', 'airdrop'][r.weighted([56, 16, 12, 9, 4, 2.5])], v = r.pick(this.v); this.nextGift = this.t + r.f(3, 9); this.emit('gift', { uniqueId: v.uniqueId, nickname: v.nickname, gift: id, repeatCount: id === 'wand' ? r.pick([1, 1, 3, 5, 10]) : 1 }); }
     if (this.v.length < this.target && this.r.chance(Math.min(1, dt * 30))) { for (let k = 0; k < 2 && this.v.length < this.target; k++) this.emit('member', this.add()); } if (this.v.length > this.target) this.emit('leave', this.v.pop());
     const due = this.q.filter(m => m.at <= this.t); if (due.length) { this.q = this.q.filter(m => m.at > this.t); due.sort((a, b) => a.at - b.at).forEach(m => this.emit('chat', { uniqueId: m.v.uniqueId, nickname: m.v.nickname, comment: m.comment })); }
   }

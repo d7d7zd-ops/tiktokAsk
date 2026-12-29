@@ -53,9 +53,14 @@ export class Players {
   }
   lockBoxes() { for (const p of this.list) if (p.box && p.state === 'alive') { if (p.choice < 0) { p.box = 0; continue; } this.seat(p, p.choice); const s = this.slot(p); p.path = []; p.fx = { k: 'fly', t: -this.r.f(0, 0.25), a: p.pos.clone(), b: new THREE.Vector3(s[0], 0, s[1]) }; } }
   counts() { const c = [0, 0, 0, 0]; let alive = 0, ghost = 0; for (const p of this.list) { if (p.state === 'alive') { alive++; if (p.at >= 0) c[p.at]++; } else ghost++; } return { c, alive, ghost }; }
+  /** 保送：平台被处刑的瞬间接走，飞到正确平台（不消耗命） */
+  lift(p, delay = 0) { const x = p.pos.x, z = p.pos.z; this.seat(p, this.safe); p.choice = this.safe; p.box = 0; p.path = []; p.fx = { k: 'lift', t: -delay, x, z, s: this.slot(p) }; }
+  /** 最后一座错台倒下时，把还没到位的保送者（没选台的、幽灵）也送过去；幽灵算答对一题 */
+  liftRest() { for (const p of this.list) { if (!(p.pass > 0) || p.at === this.safe && p.choice === this.safe) continue; if (p.state === 'alive') this.lift(p, this.r.f(0, 0.2)); else if (p.state === 'ghost') { p.choice = this.safe; this.seat(p, this.safe); } } }
   /** 平台处刑：gim 决定死法 */
   kill(i, gim, delay) {
     let n = 0, slap = 0; for (const p of this.list) { if (p.state !== 'alive' || p.at !== i) continue;
+      if (p.pass > 0) { this.lift(p, delay); continue; }
       if (p.shield > 0) { p.shield--; const x = p.pos.x, z = p.pos.z; this.seat(p, this.safe); const s = this.slot(p); p.choice = this.safe; p.path = []; p.fx = { k: 'warp', t: -delay, x, z, s }; continue; }
       n++; this.free(p); p.sk = undefined; p.state = 'dead'; p.path = []; p.gs = 0; p.streak = 0; const c = platPos(i); p.fx = { k: gim, t: -delay - (gim === 'collapse' ? Math.hypot(p.pos.x - c.x, p.pos.z - c.z) * 0.045 : 0), plat: i, x0: p.pos.x, z0: p.pos.z, r: this.r.f(-1, 1), r2: this.r.f(-1, 1), slap: gim === 'spring' && (p.you || p.crown || slap < 7) ? slap++ : -1 }; p.solo = false; p.wands = 0; if (p.crown) { p.crown = false; this.debris.burst(p.pos.x, 2.5, p.pos.z, 0xffc933, 26, { speed: 7, s: 0.24, floor: 0, life: 2 }); } }
     return n;
@@ -75,18 +80,33 @@ export class Players {
       if (p.bump > 0) e.y += Math.abs(Math.sin(p.bump * Math.PI)) * 1.3 * Math.min(1, p.bump + 0.3); if (p.loveT > t && Math.random() < dt * 2) this.sparks.emit(e.x, 2.2 * B, e.z, 0xff6fae, { s: 0.24, life: 0.8, g: 2, v: [0, 1.5, 0] });
       if (p.spawn < 0.55) e.y += 11 * (1 - outBounce(p.spawn / 0.55)); if (p.pop) { e.sy = (e.sy || 1) * (1 + p.pop * 0.25); }
       p.box = p.box ? Math.min(1, p.box + dt * 5) : 0; p.hy = e.y;
-      if (p.box) { const k = outBack(p.box); C.box.push({ ...e, s: e.s * k * 1.08, rz: Math.sin(f * 6) * 0.08 }); } else C.add({ ...e, crown: p.crown }); if (p.shield > 0) this.bubble(p, e, t);
+      if (p.box) { const k = outBack(p.box); C.box.push({ ...e, s: e.s * k * 1.08, rz: Math.sin(f * 6) * 0.08 }); } else C.add({ ...e, crown: p.crown }); this.badges(p, e, t);
     } C.end();
   }
-  bubble(p, e, t) { const u = t - (p.shieldT || 0); if (u < 0) return; const h = { color: 'cyan', x: e.x, y: 0.08, z: e.z, ry: t * 2, s: e.s }; this.crowd.halo.push(h); if (u > 1.4) return; const k = (1 - seg(u, 1.15, 1.4)) * outBack(clamp(u / 0.35)) * (1 + Math.sin(t * 5 + p.ph) * 0.03); this.crowd.shield.push({ color: 'cyan', x: e.x, y: e.y, z: e.z, s: e.s * k * (0.92 + 0.08 * p.shield), ry: t * 1.5, flash: Math.max(0, 0.8 - u * 2) }); }
+  /** 头顶标记：一条命一个天使光圈（最多叠 5 个，准确数字在名牌上），保送是绿色对勾 */
+  badges(p, e, t) {
+    p.bh = 0; const n = Math.min(5, p.shield || 0), pass = p.pass > 0 && t > (p.passT || 0); if (!n && !pass) return;
+    const top = CROWN_Y[p.skin] * e.s * (e.sy || 1) + (p.crown && !p.box ? 0.85 * e.s : 0) + 0.3 * e.s, tz = Math.sin(e.rx || 0), at = h => ({ color: 'yellow', x: e.x, y: e.y + h, z: e.z + tz * h });
+    p.bh = (n * 0.6 + (pass ? 1.3 : 0)) * e.s + 0.4;
+    if (n && t > (p.shieldT || 0)) { const k = outBack(clamp((t - (p.shieldT || 0)) / 0.4)); for (let i = 0; i < n; i++) this.crowd.halo.push({ ...at(top + i * 0.6 * e.s + Math.sin(t * 3 + p.ph) * 0.05), rx: -0.12, ry: t * 1.5 + i, s: e.s * k }); this.bubble(p, e, t); }
+    if (pass) this.crowd.tick.push({ ...at(top + n * 0.6 * e.s + 0.1 + Math.abs(Math.sin(t * 3 + p.ph)) * 0.15), ry: Math.sin(t * 2) * 0.5, s: Math.min(1.5, e.s) * outBack(clamp((t - (p.passT || 0)) / 0.35)) });
+  }
+  bubble(p, e, t) { const u = t - (p.shieldT || 0); if (u > 1.4) return; const k = (1 - seg(u, 1.15, 1.4)) * outBack(clamp(u / 0.35)) * (1 + Math.sin(t * 5 + p.ph) * 0.03); this.crowd.shield.push({ color: 'cyan', x: e.x, y: e.y, z: e.z, s: e.s * k, ry: t * 1.5, flash: Math.max(0, 0.8 - u * 2) }); }
   runFx(p, e, t, dt) {
     const F = p.fx, c = F.plat !== undefined ? platPos(F.plat) : null; F.t += dt; const u = F.t, st = step(t, 15);
     if (F.k === 'fly') { const k = clamp(u / 0.75); p.pos.lerpVectors(F.a, F.b, k); e.x = p.pos.x; e.z = p.pos.z; e.y = arc(k) * 7; p.pos.y = 0; if (u >= 0.75) { p.fx = null; p.box = 0; p.boxed = false; this.debris.burst(p.pos.x, 0.8, p.pos.z, [0xc58a52, 0xb0763f, 0xe6cf9f], 9, { speed: 5, s: 0.32, floor: 0, life: 1.2, flat: 1 }); this.audio.play('pop'); return false; } this.crowd.box.push({ ...e, rx: k * TAU, y: e.y + 0.4 }); return true; }
     if (F.k === 'warp') {
       // 电池护盾：闪电抽成一条光，再在正确平台上落地
-      const [x, z] = F.s; if (u < 0) { e.x = F.x + Math.sin(t * 60) * 0.07; e.z = F.z; this.crowd.add({ ...e, al: 2.8, ar: 2.8, crown: p.crown }); this.bubble({ ...p, shield: 1 }, e, t); return true; }
+      const [x, z] = F.s; if (u < 0) { e.x = F.x + Math.sin(t * 60) * 0.07; e.z = F.z; this.crowd.add({ ...e, al: 2.8, ar: 2.8, crown: p.crown }); this.badges({ ...p, shield: p.shield + 1 }, e, t); return true; }
       if (!F.a) { F.a = 1; this.bolt?.(F.x, F.z); this.audio.play('zap'); this.view.shake = Math.max(this.view.shake, 0.4); } const k = u < 0.18 ? u / 0.18 : 1 - clamp((u - 0.3) / 0.25); if (u >= 0.18 && !F.b) { F.b = 1; p.pos.set(x, 0, z); this.bolt?.(x, z); } if (u > 0.18 && u < 0.3) return true;
       e.x = u < 0.18 ? F.x : x; e.z = u < 0.18 ? F.z : z; e.sx = 1 - 0.85 * k; e.sy = 1 + 5 * k; e.flash = k; if (u > 0.55) { p.fx = null; p.bump = 1.2; } this.crowd.add(e); return true;
+    }
+    if (F.k === 'lift') {
+      // 保送：星光托着飞一道高弧线，落在正确平台
+      const [x, z] = F.s; if (u < 0) { e.x = F.x + Math.sin(t * 60) * 0.05; e.z = F.z; this.crowd.add({ ...e, al: 2.6, ar: 2.6, crown: p.crown }); this.badges(p, e, t); return true; }
+      if (!F.a) { F.a = 1; this.audio.play('jump'); } const k = clamp(u / 0.85), q = k * k * (3 - 2 * k); e.x = lerp(F.x, x, q); e.z = lerp(F.z, z, q); e.y = arc(k) * 6.5; e.rz = (x > F.x ? -1 : 1) * arc(k) * 0.7; p.pos.set(e.x, 0, e.z);
+      for (let i = 0; i < 2; i++) this.sparks.emit(e.x + this.r.f(-0.4, 0.4), e.y + 0.6, e.z, this.r.pick([0x5fe08a, 0xffe28a, 0xffffff]), { s: 0.22, life: 0.6, g: -2, v: [0, -1, 0] });
+      if (k >= 1) { p.fx = null; p.bump = 1.2; this.quake(p, 2); this.sparks.burst(x, 0.6, z, [0x5fe08a, 0xffe28a], 12, { speed: 6, s: 0.2 }); } this.crowd.add({ ...e, al: 2.9, ar: 2.9, leg: Math.sin(u * 20) * 0.5, crown: p.crown }); this.badges(p, e, t); return true;
     }
     if (F.k === 'revive') { if (u < 0) return true; const k = clamp(u / 0.9); e.y = 5 * (1 - outBounce(clamp((u - 0.35) / 0.55))); e.s *= outBack(clamp(k * 1.6)); e.ry = (1 - k) * 12; e.flash = p.goldLeft > 0 ? -0.9 : 0.8 * (1 - k); if (k >= 1) { p.fx = null; } this.crowd.add({ ...e, al: 2.6, ar: 2.6 }); return true; }
     let done = false; e.al = 2.4 + Math.sin(st * 30 + F.r) * 0.6; e.ar = 2.4 - Math.sin(st * 27) * 0.6; e.leg = Math.sin(st * 32) * 0.9;

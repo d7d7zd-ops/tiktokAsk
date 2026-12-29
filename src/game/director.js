@@ -39,11 +39,11 @@ export class Director {
   on_judge(S, A, P, audio) {
     audio.bgm = 'none'; audio.play('lock'); A.bridge(false); P.lockBoxes(); this.steps = {}; P.safe = this.q.correct; for (const p of A.plats) p.warn = 1; for (const p of P.list) if (p.state === 'alive') p.scared = p.at >= 0;
     // 发呆没选台的人：由安全岛弹去随机错台（防挂机）
-    const q = this.q; for (const p of P.list) if (p.state === 'alive' && p.at < 0) { p.box = 0; p.choice = this.r.pick([0, 1, 2, 3].filter(i => i !== q.correct)); P.seat(p, p.choice); const s = P.slot(p); p.fx = { k: 'fly', t: -0.1, a: p.pos.clone(), b: { x: s[0], y: 0, z: s[1] } }; p.path = []; }
+    const q = this.q; for (const p of P.list) if (p.state === 'alive' && p.at < 0 && !(p.pass > 0)) { p.box = 0; p.choice = this.r.pick([0, 1, 2, 3].filter(i => i !== q.correct)); P.seat(p, p.choice); const s = P.slot(p); p.fx = { k: 'fly', t: -0.1, a: p.pos.clone(), b: { x: s[0], y: 0, z: s[1] } }; p.path = []; }
     const wrong = [0, 1, 2, 3].filter(i => i !== q.correct), n = P.counts().c; const last = wrong.sort((a, b) => n[b] - n[a] || (b === q.trap) - (a === q.trap))[0]; this.last = last; this.cold = wrong.filter(i => i !== last); this.gims = this.r.sample(GIMMICKS, 3); if (this.forceGim) this.gims[2] = this.forceGim; this.dead = 0;
   }
   exec(i, gim) { const d = this.arena.execute(i, gim); this.dead += this.players.kill(i, gim, d); }
-  on_reveal(S, A, P, audio) { audio.bgm = 'calm'; this.view.beat = 0; this.view.push = 0; S.lvl.visible = true; S.cam(q0(this)); S.curtain(1); this.live.phase('reveal', {}); this.rev = this.q.reveal || 4.5; A.showHolo(false); A.plats[this.q.correct].holoTo = 1; }
+  on_reveal(S, A, P, audio) { audio.bgm = 'calm'; this.view.beat = 0; this.view.push = 0; S.lvl.visible = true; S.cam(q0(this)); S.curtain(1); this.live.phase('reveal', {}); for (const p of P.list) if (p.pass > 0) p.pass--; this.rev = this.q.reveal || 4.5; A.showHolo(false); A.plats[this.q.correct].holoTo = 1; }
   on_reset(S, A, P, audio) { S.curtain(0); S.bubble(null); S.spotTo = 0; S.darkTo = 0; A.bridge(true); A.rebuild(); A.showHolo(false); audio.play('gear'); P.sealed.clear(); for (const p of P.list) { if (p.goldLeft > 0) p.goldLeft--; p.happy = p.scared = false; if (p.state !== 'dead') P.go(p, -1); } }
   on_podium(S, A, P, audio) { for (const p of P.list) p.wandsOld = p.wands || 0;
     S.clear(); S.setStage('arcade'); S.bubble(null); S.curtain(1); audio.play('fanfare'); const alive = P.list.filter(p => p.state === 'alive'), pool = alive.length ? alive : P.list; this.champs = pool.slice().sort((a, b) => b.gameScore - a.gameScore || b.you - a.you).slice(0, 3); this.survivors = alive.length; for (const p of alive) { p.wins++; p.happy = true; }
@@ -63,7 +63,7 @@ export class Director {
       case 'judge': {
         const once = (k, at, f) => { if (pt >= at && !this.steps[k]) { this.steps[k] = 1; f(); } };
         once('c1', 1.05, () => this.exec(this.cold[0], this.gims[0])); once('c2', 1.28, () => this.exec(this.cold[1], this.gims[1])); once('push', 1.9, () => { view.push = 1; }); for (let i = 0; i < 4; i++) once('h' + i, 2.0 + i * 0.4, () => { audio.play('heart'); this.pulse = 1; }); this.pulse = Math.max(0, (this.pulse || 0) - dt * 2.6); view.beat = pt > 1.9 && pt < 3.65 ? 0.35 + this.pulse * 0.65 : 0;
-        once('d', 3.65, () => { view.push = 0; this.exec(this.last, this.gims[2]); }); once('w', 4.15, () => { const p = A.plats[q.correct]; p.warn = 0; p.win = 1; audio.play('fanfare'); this.score(); const c = platPos(q.correct); for (let i = 0; i < 4; i++) this.sparks.burst(c.x + fx.f(-4, 4), 1, c.z + fx.f(-3, 3), [TEAM[q.correct], 0xffffff, 0xffe28a], 16, { speed: 11, s: 0.26, g: -9, drag: 0.8, life: 1.6, delay: i * 0.12 }); }); if (pt >= JUDGE) this.enter('reveal'); break;
+        once('d', 3.65, () => { view.push = 0; this.exec(this.last, this.gims[2]); P.liftRest(); }); once('w', 4.15, () => { const p = A.plats[q.correct]; p.warn = 0; p.win = 1; audio.play('fanfare'); this.score(); const c = platPos(q.correct); for (let i = 0; i < 4; i++) this.sparks.burst(c.x + fx.f(-4, 4), 1, c.z + fx.f(-3, 3), [TEAM[q.correct], 0xffffff, 0xffe28a], 16, { speed: 11, s: 0.26, g: -9, drag: 0.8, life: 1.6, delay: i * 0.12 }); }); if (pt >= JUDGE) this.enter('reveal'); break;
       }
       case 'reveal': { const rt = pt - (q.hold === 'close' ? 0.45 : 0.05); if (rt > 0) this.dir.reveal(rt, dt); if (pt > this.rev + 0.5) this.enter('reset'); break; }
       case 'reset': if (pt > 1.7) this.round >= ROUNDS ? this.enter('podium') : this.gap('show'); break;

@@ -7,13 +7,14 @@ import { platPos } from '../world/arena.js';
 import { fx } from '../core/rng.js';
 import { clamp, lerp, seg, arc, inQ, outQ, outC, outBack, outBounce, step, TAU } from '../core/ease.js';
 
-/** 五种礼物，一个礼物只做一件事。fx 是礼物栏里的效果小图；big 会排队，在两关之间插播，不打断答题 */
+/** 六种礼物，一个礼物只做一件事。fx 是礼物栏里的效果小图；big 会排队，在两关之间插播，不打断答题 */
 export const GIFTS = {
   wand: { name: '仙女棒', cost: 1, icon: 'gwand', color: 'pink', fx: 'fxgrow', tip: '我变大一点，10 根变巨人' },
+  pill: { name: '能力药丸', cost: 10, icon: 'gpill', color: 'red', fx: 'fxsafe', tip: '保送本题：不管怎么选，最后都站到正确答案上' },
   mirror: { name: '魔法镜', cost: 19, icon: 'gmirror', color: 'purple', fx: 'fxcut', tip: '去掉一个错误答案' },
-  battery: { name: '能量电池', cost: 99, icon: 'gbattery', color: 'cyan', fx: 'fxlife', tip: '我多一条命' },
-  heart: { name: '爱的爆炸', cost: 199, icon: 'gheart', color: 'pink', fx: 'fxback', tip: '全场幽灵复活' },
-  airdrop: { name: '神秘空投', cost: 520, icon: 'gcrate', color: 'orange', fx: 'fxgold', big: true, tip: '我变黄金巨人，全场蹦迪' },
+  battery: { name: '能量电池', cost: 99, icon: 'gbattery', color: 'cyan', fx: 'fxlife', tip: '我多一条命，可累积，头上多一个天使光圈' },
+  heart: { name: '爱的爆炸', cost: 199, icon: 'gheart', color: 'pink', fx: 'fxback', tip: '我多三条命，全场幽灵复活' },
+  airdrop: { name: '神秘空投', cost: 520, icon: 'gcrate', color: 'orange', fx: 'fxgold', big: true, tip: '我变黄金巨人，自动答对 5 题，全场蹦迪' },
 };
 /** 仙女棒：送满这么多根就是巨人 */
 const FULL = 10;
@@ -28,7 +29,7 @@ export class Gifts {
     const id = resolveGift(e); if (!id) return; const { players, dir, hud, audio } = this.G, n = clamp(e.repeatCount | 0 || 1, 1, 999);
     const p = players.map.get(e.uniqueId) || players.join(e.uniqueId, e.nickname, !dir.canJoin(), e.you); p.tagT = players.t + 5;
     const key = p.id + id, c = this.combo.get(key), k = c && players.t - c.t < 6 ? c.n + n : n; this.combo.set(key, { n: k, t: players.t });
-    hud.gift(p.name, id, k); audio.play('gift', { wand: 0, mirror: 2, battery: 3 }[id] ?? 4);
+    hud.gift(p.name, id, k); audio.play('gift', { wand: 0, pill: 1, mirror: 2, battery: 3 }[id] ?? 4);
     if (GIFTS[id].big) { for (let i = 0; i < n; i++) this.queue.push({ id, uid: p.id, name: p.name, skin: p.skin, color: p.color }); }
     else if (id === 'wand') this.wand(p, k, n);
     else for (let i = 0; i < n; i++) this.wait.push({ id, uid: p.id });
@@ -37,8 +38,7 @@ export class Gifts {
   ready(id) {
     const { dir, arena } = this.G, ph = dir.phase, left = dir.chooseDur - dir.pt; if (ph === 'judge' || ph === 'reveal' || ph === 'boot') return false;
     if (id === 'mirror') return ph === 'choose' && dir.pt > 0.7 && !this.mirroring && this.mirrors < 2 && left > 3.2 && arena.plats.every(p => p.alive);
-    if (id === 'heart') return !this.hearting && this.G.players.list.some(p => p.state === 'ghost') && ( // 没有幽灵就先留着，不白送
-      ph === 'show' || ph === 'intro' || (ph === 'choose' && left > 4)); return true;
+    if (id === 'heart') return !this.hearting && (ph === 'show' || ph === 'intro' || (ph === 'choose' && left > 4)); return true;
   }
   /** 取下一个插播专场；每个间隙一场，剩下的排到下一关后 */
   take(count) { if (count >= 1 || !this.queue.length) return null; return this.queue.shift(); }
@@ -68,6 +68,12 @@ export class Gifts {
     for (let i = 0; i < 9; i++) { const x = fx.f(-15, 15), z = fx.f(-6, 9), c = TINT[fx.pick(COLORS)]; let shot = false; this.anim(i * 0.16 + 1.1, (t, dt) => { const u = t - i * 0.16; if (u <= 0) return; if (u < 0.6) { if (Math.random() < dt * 60) sparks.emit(x, u / 0.6 * 8, z, 0xffe28a, { s: 0.2, life: 0.3, g: 0 }); } else if (!shot) { shot = true; audio.play('firework'); for (let k = 0; k < 34; k++) { const a = k / 34 * TAU, r = k % 2 ? 8 : 5; sparks.emit(x, 8, z, c[k % 3], { s: 0.26, life: 1.1, g: -6, drag: 1.6, v: [Math.cos(a) * r, Math.sin(a) * r * 0.8 + 2, Math.sin(a) * r * 0.5] }); } } }); }
   }
   ring(x, z, c, r = 7, n = 34) { const { sparks } = this.G; for (let i = 0; i < n; i++) { const a = i / n * TAU; sparks.emit(x + Math.cos(a) * 0.8, 0.35, z + Math.sin(a) * 0.8, c, { s: 0.32, life: 0.5, g: 0, drag: 2.4, v: [Math.cos(a) * r * 2.6, 0.4, Math.sin(a) * r * 2.6] }); } }
+  // ———————— 10 钻 能力药丸：保送 ————————
+  /** 收到就生效；真正接走要等处刑那一刻（players.kill / lift），提前走会泄露答案 */
+  pill(p) {
+    const { sparks, audio } = this.G, m = this.icon('pill', 1.8); let ate = false; p.pass = (p.pass || 0) + 1; p.passT = this.G.players.t + 0.5;
+    this.anim(0.5, t => { const o = this.at(p), k = t / 0.5; m.position.set(o.x, lerp(12, o.y + 2.2, inQ(k)), o.z); m.rotation.z = t * 11; if (k >= 1 && !ate) { ate = true; audio.play('grow'); p.bump = 1.2; sparks.burst(o.x, o.y + 2.4, o.z, [0x5fe08a, 0xffffff, 0xffe28a], 22, { speed: 6, s: 0.22 }); } }, [m]);
+  }
   // ———————— 19 钻 魔法镜 ————————
   /** 每题最多碎两座冷门错误台（留下正确项和迷惑项），多出来的镜子留到下一题 */
   mirror() {
@@ -102,7 +108,7 @@ export class Gifts {
       h.position.set(0, lerp(26, 6.5, outBounce(seg(t, 0, 0.7))), 0); h.scale.setScalar(6 * (1 + Math.max(0, beat) * 0.14 + 0.16 * Math.max(0, Math.sin((t - 0.7) / 0.38 * Math.PI))) * (t > 1.7 ? 1 + (t - 1.7) * 3 : 1)); h.rotation.y = Math.sin(t * 2) * 0.2;
       if (t > 1.95 && !boom) {
         boom = true; h.visible = false; audio.play('love'); view.flash = 0.4; view.shake = 0.9; for (let k = 0; k < 4; k++) sparks.burst(0, 6, 0, [0xff6fae, 0xffb9d6, 0xff4d6d, 0xffffff], 36, { speed: 20, s: 0.36, g: -9, drag: 1, life: 1.5 }); this.ring(0, 0, 0xff6fae, 13, 60);
-        const gs = players.list.filter(q => q.state === 'ghost'); gs.forEach((q, i) => players.reviveCenter(q, i / Math.max(1, gs.length) * 0.7)); if (gs.length) { audio.play('revive'); hud.heal(gs.length); } players.list.forEach(q => { q.bump = 1.8; q.loveT = players.t + 4; });
+        const gs = players.list.filter(q => q.state === 'ghost'); gs.forEach((q, i) => players.reviveCenter(q, i / Math.max(1, gs.length) * 0.7)); if (gs.length) { audio.play('revive'); hud.heal(gs.length); } players.list.forEach(q => { q.bump = 1.8; q.loveT = players.t + 4; }); p.shield = (p.shield || 0) + 3; p.shieldT = players.t + 0.9; p.tagT = players.t + 6; if (!p.fx) players.toFront(p);
       }
       if (boom) { const u = t - 1.95; mini.forEach(m => { const { a, r, h } = m.userData, k = outQ(clamp(u / 1.5)); m.visible = u < 1.9; m.position.set(Math.cos(a) * r * k, 5 + arc(clamp(u / 1.6)) * h - u * 2, Math.sin(a) * r * 0.6 * k); m.scale.setScalar(1.5 * outBack(clamp(u / 0.2)) * (1 - seg(u, 1.5, 1.9)) + 0.001); m.rotation.set(-0.35, Math.sin(u * 5 + a) * 0.6, Math.sin(u * 4 + a) * 0.3); }); }
     }, [h, ...mini], () => { this.hearting = false; });
@@ -145,7 +151,7 @@ export class Gifts {
     once('land', L, () => { audio.play('smash'); view.shake = 1; this.ring(0, DZ, 0xffe28a, 10, 50); debris.burst(0, 0.4, DZ, [0xe9e2f2, 0xa9adc9, 0xffffff], 34, { speed: 10, s: 0.38, spread: 2 }); players.list.forEach(p => (p.bump = 1.8)); }); [3.35, 3.95, 4.5].forEach((s, i) => once('k' + i, s, () => { audio.play('knock', i); view.shake = 0.25 + i * 0.2; sparks.burst(0, 4.6, DZ, [0xffe28a, 0xffffff], 10 + i * 8, { speed: 6 + i * 2, s: 0.22 }); }));
     once('open', X, () => {
       audio.play('jackpot'); view.flash = 0.55; view.shake = 1.1; this.cr.visible = false; debris.burst(0, 2.4, DZ, [0x7d5ae0, 0xe2373f, 0xffc933], 90, { speed: 16, s: 0.52, spread: 2.2, life: 2 }); this.ring(0, DZ, 0xffc933, 15, 70);
-      const e = this.show, p = players.map.get(e.uid); if (p) { players.reviveCenter(p); p.pos.set(0, 0, DZ); p.path = []; p.goldLeft = 8; p.crown = true; p.tagT = players.t + 9; p.fx = null; p.bump = 2.4; p.size = 0.5; }
+      const e = this.show, p = players.map.get(e.uid); if (p) { players.reviveCenter(p); p.pos.set(0, 0, DZ); p.path = []; p.goldLeft = (p.goldLeft || 0) + 5; p.pass = (p.pass || 0) + 5; p.passT = players.t; p.crown = true; p.tagT = players.t + 9; p.fx = null; p.bump = 2.4; p.size = 0.5; }
       players.list.forEach(q => { if (q !== p) q.bump = 1.4; });
       players.scatter = 0; players.dance = true; arena.party = true; audio.bgm = 'party'; this.partyInit(this.G.theatre, e); this.G.theatre.curtain(1);
     });
