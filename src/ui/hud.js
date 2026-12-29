@@ -29,6 +29,7 @@ export class Hud {
     this.big = el('big', root); this.toast = el('toast', root); this.feedEl = el('feed', root); this.pod = el('podium', root); this.title = el('title', root); this.title.innerHTML = '<b>VOXEL</b><b>WATCH!</b>'; this.clock = () => 0; this.qa = el('ask', root); this.qz = el('zh', this.qa, 'p'); this.qn = el('en', this.qa, 'p'); this.lb = el('likes', root); img('heart', 'red', this.lb); this.lf = el('fill', el('track', this.lb)); this.lt = el('lt', this.lf.parentNode); this.lt.innerHTML = '<span class="zh">点赞集满，再看一次题目</span> <span class="en">LIKE to replay</span>'; this.ls = el('ls', this.lb, 'b'); this.gb = el('gifts', root); this.menu = el('menu', root); this.cell = Object.fromEntries(Object.entries(GIFTS).map(([k, g]) => { const c = el('slot', this.menu); img(g.icon, g.color, c); img(g.fx, 'red', c).classList.add('fx'); return [k, c]; })); this.head = el('headline', root); this.qe = el('gqueue', root); this.o = [0, 0]; this.gl = [];
   }
   phase(p, d) {
+    if (p !== 'lobby') { this.lo?.remove(); this.lo = null; }
     this.root.dataset.phase = p; this.pip.forEach((e, i) => { e.classList.toggle('on', i < d.round); e.classList.toggle('now', i === d.round - 1); });
     if (p !== 'reveal') this.spot(null); if (p !== 'podium') { this.cl?.e.remove(); this.cl = null; } if (p === 'reveal') return; this.toast.replaceChildren(); this.toast.className = 'toast'; this.root.classList.remove('toasting'); if (p !== 'judge' && p !== 'replay') this.big.textContent = '';
     if (p === 'podium') { this.pod.replaceChildren(...[1, 0, 2].filter(i => d.champs[i]).map(i => { const e = el('champ c' + i), n = el('', e, 'span'); n.textContent = d.champs[i].name; const w = el('', e, 'small'); w.textContent = d.champs[i].game + ' 分'; return e; })); } else this.pod.replaceChildren();
@@ -53,6 +54,11 @@ export class Hud {
     const i = Math.floor((t - 2.4) / 0.42); if (t < 2.4 || i === c.i || c.i >= c.rows.length) return; c.i = i; const r = c.rows[c.rows.length - 1 - i]; if (!r) { c.i = 99; return; }
     const at = r.rank - 1, cur = c.rows.slice().sort((a, b) => +a.d.style.getPropertyValue('--y') - +b.d.style.getPropertyValue('--y')); cur.splice(cur.indexOf(r), 1); cur.splice(at, 0, r); cur.forEach((x, j) => x.d.style.setProperty('--y', j)); r.d.classList.remove('out'); r.d.classList.add('set'); r.n.style.visibility = ''; sound(at ? i * 2 : -1);
   }
+  /** 等待大厅：标题、入场方法和人数，挂在幕布上 */
+  lobby() {
+    const e = (this.lo = el('lobby', this.root)), zh = this.lang !== 'en', en = this.lang !== 'zh'; e.append(pixText(zh ? '等待玩家加入' : 'WAITING', 2, '#ffffff', '#ffcf3a')); const c = el('lc', e); LETTERS.forEach((l, i) => { const b = el('', c, 'b'); b.textContent = l; b.style.background = hex(TEAM[i]); });
+    if (zh) el('lz', e, 'p').textContent = '发一个字母，马上入场'; if (en) el('le', e, 'p').textContent = 'Type a letter to join'; this.ln = el('ln', e); img('heart', 'red', this.ln); this.lnn = el('', this.ln, 'b'); this.lk = el('lk', e, 'p');
+  }
   lone(ps) { this.flash(ps.length === 1 ? 'SOLO!' : 'LAST ' + ps.length, 'gold'); }
   /** 题目文字：读题时居中大字，演题和抢台时停在舞台上方；why=true 为揭晓解释 */
   ask([zh, en], why = false, high = false) { this.qa.classList.toggle('high', high); this.qz.textContent = zh; this.qn.textContent = en; this.qa.classList.toggle('why', why); this.qa.classList.remove('in'); void this.qa.offsetWidth; this.qa.classList.add('in'); }
@@ -75,6 +81,7 @@ export class Hud {
   headAt(p, o) { this.view.project(p.pos.x, (p.state === 'ghost' ? p.gy + 1.2 : ((p.bs || 1) > 1.5 ? 3.1 : 2.25) * (p.bs || 1) + (p.crown ? 0.8 * (p.bs || 1) : 0) + (p.shield > 0 || p.pass > 0 ? p.bh || 0 : 0)) + 0.3, p.pos.z - ((p.bs || 1) > 1.5 ? 0.6 * p.bs : 0), o); }
   update(t, dir, players) {
     this.queue(dir.gifts.pending()); const lk = dir.likes, w = Math.floor(lk.n / lk.goal * 40) * 2.5; if (w !== this.lw) { this.lw = w; this.lf.style.width = w + '%'; } const st = lk.stock ? '×' + lk.stock : ''; if (this.ls.textContent !== st) this.ls.textContent = st;
+    if (this.lo) { const n = '' + players.list.length; if (this.lnn.textContent !== n) { this.lnn.textContent = n; this.ln.classList.remove('hit'); void this.ln.offsetWidth; this.ln.classList.add('hit'); } const k = dir.board.map.get(dir.board.king), kt = k ? (this.lang === 'en' ? 'Top today: ' : '今日第一：') + k.name : ''; if (this.lk.textContent !== kt) this.lk.textContent = kt; }
     if (this.sp && t > this.spEnd) this.spot(null);
     this.gl = this.gl.filter(b => t < b.until || (b.e.remove(), false));
     const { alive, ghost, c } = players.counts(), set = (e, v) => { if (e.textContent !== v) e.textContent = v; }; set(this.alive, '' + alive); set(this.ghosts, '' + ghost);

@@ -37,7 +37,7 @@ export class Gifts {
   ready(id) {
     const { dir, arena } = this.G, ph = dir.phase, left = dir.chooseDur - dir.pt; if (ph === 'judge' || ph === 'reveal' || ph === 'boot') return false;
     if (id === 'mirror') return ph === 'choose' && dir.pt > 0.7 && !this.mirroring && this.mirrors < 2 && left > 3.2 && arena.plats.every(p => p.alive);
-    if (id === 'heart') return !this.hearting && (ph === 'rule' || ph === 'show' || ph === 'intro' || (ph === 'choose' && left > 4)); return true;
+    if (id === 'heart') return !this.hearting && (ph === 'rule' || ph === 'show' || ph === 'intro' || ph === 'lobby' || (ph === 'choose' && left > 4)); return true;
   }
   /** 取下一个插播专场；每个间隙一场，剩下的排到下一关后 */
   take(count) { if (count >= 1 || !this.queue.length) return null; return this.queue.shift(); }

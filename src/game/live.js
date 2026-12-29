@@ -28,7 +28,7 @@ export class MockLive extends LiveSource {
   chatter(kind, n, span) { for (let i = 0; i < n; i++) if (this.v.length) this.say(this.r.pick(this.v), this.r.pick(TALK[kind]), this.r.f(0, span)); }
   /** 导演在每次换拍时通知；模拟观众据此“看题”并发弹幕 */
   phase(p, d) {
-    const r = this.r;
+    const r = this.r; this.waiting = p === 'lobby';
     if (p === 'show') this.chatter('show', 5, d.dur); if (p === 'reveal') { this.chatter('dead', 6, 3); this.chatter('win', 3, 3); }
     if (p === 'sealed') { // 魔法镜封台：原本选它的人改选
       const redo = new Set(d.evicted); this.q = this.q.filter(m => { const x = parseChoice(m.comment) === d.i; if (x) redo.add(m.uniqueId); return !x; });
@@ -49,6 +49,7 @@ export class MockLive extends LiveSource {
     if (this.gifting && this.v.length && this.t > this.nextGift) { const r = this.r, id = ['wand', 'mirror', 'battery', 'heart', 'airdrop'][r.weighted([64, 13, 11, 5, 3])], v = r.pick(this.v); this.nextGift = this.t + r.f(3, 9); this.emit('gift', { uniqueId: v.uniqueId, nickname: v.nickname, gift: id, repeatCount: id === 'wand' ? r.pick([1, 1, 3, 5, 10]) : 1 }); }
     if (this.v.length && this.t > this.nextLike) { const r = this.r, v = r.pick(this.v); this.nextLike = this.t + r.f(0.5, 1.5) * 150 / this.v.length; this.emit('like', { uniqueId: v.uniqueId, nickname: v.nickname, likeCount: r.i(3, 15) }); }
     if (this.v.length < this.target && this.r.chance(Math.min(1, dt * 30))) { for (let k = 0; k < 2 && this.v.length < this.target; k++) this.emit('member', this.add()); } if (this.v.length > this.target) this.emit('leave', this.v.pop());
+    if (this.waiting && this.v.length && this.r.chance(dt * 3)) this.say(this.r.pick(this.v), this.r.pick([...'ABCDabcd'])); // 大厅里陆续有人发弹幕入场
     const due = this.q.filter(m => m.at <= this.t); if (due.length) { this.q = this.q.filter(m => m.at > this.t); due.sort((a, b) => a.at - b.at).forEach(m => this.emit('chat', { uniqueId: m.v.uniqueId, nickname: m.v.nickname, comment: m.comment })); }
   }
 }

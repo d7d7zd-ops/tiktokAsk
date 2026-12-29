@@ -206,7 +206,7 @@ export class Cutin {
     const x = this.q.shift(), cfg = CUTS[x.id], dur = cfg.dur, rate = Math.min(1 + this.q.length * 0.15, 1.6, Math.max(1, dur)); this.no++; this.cur = { ...x, cfg, dur, rate, hitT: dur * cfg.hit, t: 0, s: this.no % 2 ? 1 : -1, y: this.zone(), bump: -9 };
   }
   /** 演题时待在下方平台区，抢台和处刑时待在幕布前，两头都不挡关键信息 */
-  zone() { return ['choose', 'judge', 'reset', 'special'].includes(this.G.dir.phase) ? 0.322 : 0.63; }
+  zone() { /* 大厅的说明挂在幕布上，动画走下方 */ return ['choose', 'judge', 'reset', 'special'].includes(this.G.dir.phase) ? 0.322 : 0.63; }
   draw() {
     this.drawHeads(); const a = this.cur; if (this.cv.hidden !== !a) this.cv.hidden = !a; if (!a) { this.last = ''; return; }
     const V = this.G.view, u = V.w / PW, k = Math.max(2, Math.min(8, Math.ceil(u * Math.min(devicePixelRatio || 1, 2)))); this.cv.style.transform = `translateY(${(Math.round((a.y * V.h / u) - PH / 2) * u).toFixed(1)}px)`;

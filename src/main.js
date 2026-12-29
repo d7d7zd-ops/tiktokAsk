@@ -50,7 +50,7 @@ G.run = s => { for (let i = 0; i < s * 30; i++) G.tick(1 / 30); };
 G.skip = () => { const p = G.dir.phase; for (let i = 0; i < 900 && G.dir.phase === p; i++) G.tick(1 / 30); };
 G.until = (phase, extra = 0) => { for (let i = 0; i < 9000 && G.dir.phase !== phase; i++) G.tick(1 / 30); G.run(extra); };
 
-G.dir.start(); G.tick(1 / 60);
+G.dir.start(P.has('lobby') || !(P.has('manual') || P.has('auto'))); G.tick(1 / 60);
 if (P.has('manual')) { G.draw(); $('boot').remove(); document.title = 'ok'; } else {
   let last = performance.now(), slow = 0, n = 0, acc = 0;
   const frame = now => {

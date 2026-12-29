@@ -7,6 +7,7 @@ import { LETTERS, TEAM } from '../vox/palette.js';
 export function buildPanel(root, G) {
   root.innerHTML = `
   <header><h1>Voxel Watch!</h1><p>方块大眼萌 · 主播控制台</p></header>
+  <section class="go"><button type="button" id="go"></button><p class="hint" id="goh" aria-live="polite"></p></section>
   <section><h2>发一条弹幕试试</h2>
     <div class="abcd">${LETTERS.map((l, i) => `<button type="button" data-say="${l}" style="--c:#${TEAM[i].toString(16)}">${l}</button>`).join('')}</div>
     <form id="chatform"><label class="sr" for="chatin">弹幕内容</label><input id="chatin" maxlength="40" autocomplete="off" placeholder="输入 A / B / C / D，大小写都行"><button>发送</button></form>
@@ -32,10 +33,13 @@ export function buildPanel(root, G) {
   $('#skip').onclick = () => G.skip(); $('#pause').onclick = e => { G.paused = !G.paused; e.target.textContent = G.paused ? '继续' : '暂停'; }; $('#speed').onclick = e => { G.speed = G.speed === 1 ? 2 : G.speed === 2 ? 0.5 : 1; e.target.textContent = `速度 ${G.speed}×`; };
   const snd = () => { $('#snd').textContent = '声音：' + (G.audio.on ? '开' : '关'); }; $('#snd').onclick = () => { G.audio.unlock(); G.audio.setOn(!G.audio.on); snd(); }; $('#fd').onclick = e => { const off = document.body.classList.toggle('nofeed'); e.target.textContent = '模拟公屏：' + (off ? '关' : '开'); };
   const Q = ['auto', 'high', 'mid', 'low'], QN = { auto: '自动', high: '高', mid: '中', low: '低' }; $('#ql').onclick = e => { G.qmode = Q[(Q.indexOf(G.qmode) + 1) % 4]; if (G.qmode !== 'auto') G.view.setQuality(G.qmode); e.target.textContent = '画质：' + QN[G.qmode]; };
-  addEventListener('keydown', e => { if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key.toUpperCase(); if ('ABCD'.includes(k) && k.length === 1) say(k); else if (k === 'H') document.body.classList.toggle('clean'); else return; dispatchEvent(new Event('resize')); });
+  addEventListener('keydown', e => { if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key.toUpperCase(); if (e.key === ' ') { if (e.target.tagName === 'BUTTON' || G.dir.phase !== 'lobby') return; e.preventDefault(); go(); return; } if ('ABCD'.includes(k) && k.length === 1) say(k); else if (k === 'H') document.body.classList.toggle('clean'); else return; dispatchEvent(new Event('resize')); });
+  const go = () => { const d = G.dir; if (d.phase === 'lobby') { G.audio.unlock(); d.begin(); } else d.wantLobby = !d.wantLobby; }; $('#go').onclick = go; let gs = '';
+  const goText = () => { const d = G.dir, L = d.phase === 'lobby', n = G.players.list.length, k = L ? 'L' + n : 'G' + (d.wantLobby ? 1 : 0); if (k === gs) return; gs = k; $('#go').textContent = L ? `开始游戏（${n} 人）` : d.wantLobby ? '取消，继续下一局' : '本局后回到等待'; $('#go').classList.toggle('on', L); $('#goh').textContent = L ? '观众发 A B C D 入场。人够了就点开始，也可以按空格键。' : d.wantLobby ? '这一局打完，会回到等待画面。' : '一局接一局自动进行。连续 2 题没人答，会自动回到等待画面。'; };
   // 清空要点两下，避免直播时误触
   let arm = 0, rs = ''; $('#rkc').onclick = e => { const b = e.target; if (Date.now() - arm > 3000) { arm = Date.now(); b.textContent = '再点一次确认清空'; setTimeout(() => { b.textContent = '清空今日榜'; }, 3000); return; } arm = 0; b.textContent = '清空今日榜'; G.board.clear(); for (const p of G.players.list) { p.rank = 0; p.hot = false; } };
   let shown = -1; return () => {
+    goText();
     const T = G.board.top('day', 10), sig = T.map(x => x.id + x.day).join(); if (sig !== rs || !$('#rk').children.length) { rs = sig; $('#rk').replaceChildren(...(T.length ? T : [null]).map((x, i) => { const li = document.createElement('li'); if (!x) { li.textContent = '还没有人得分'; return li; } const b = document.createElement('b'), s = document.createElement('span'), n = document.createElement('span'); b.textContent = i + 1; s.textContent = x.name; n.textContent = x.day; li.append(b, s, n); return li; })); }
     const L = G.dir.log, done = ['rule', 'show', 'choose', 'replay'].includes(G.dir.phase) ? L.length - 1 : L.length; if (done === shown) return; shown = done; $('#lgh').textContent = done > 0 ? `已出 ${done} 题，正确答案零重复` : '每题揭晓后记录在此'; const v = $('#lv'); if (!G.dir.force) v.value = '';
     $('#lg').replaceChildren(...L.slice(0, Math.max(0, done)).slice(-12).reverse().map(x => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'); b.textContent = LETTERS[x.letter]; b.style.background = '#' + TEAM[x.letter].toString(16); s.textContent = x.name; li.append(b, s); return li; }));

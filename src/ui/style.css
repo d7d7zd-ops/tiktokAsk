@@ -119,3 +119,11 @@ input[type=range]{width:100%;accent-color:#ffc53d;height:28px}.row{display:flex;
 
 /* 仙女棒头顶小动画 */
 #hud .mini{left:0;top:0;z-index:2;image-rendering:pixelated}
+
+/* 等待大厅 */
+.lobby{left:9%;right:9%;top:21.6%;height:22%;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;background:#2a2140;border:calc(var(--u)*7) solid #ffcf3a;padding:calc(var(--u)*10) calc(var(--u)*20);animation:toast .4s steps(6) both;text-align:center}
+.lobby p{margin:0;line-height:1.2;font-family:system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;font-weight:700}.lz{font-size:calc(var(--u)*42)}.le{font-size:calc(var(--u)*32);color:#ffe28a}.lk{font-size:calc(var(--u)*30);color:#ffcf3a;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lk:empty{display:none}
+.lc{display:flex;gap:calc(var(--u)*16)}.lc b{font:400 calc(var(--u)*48)/1 var(--dg);color:#1c1533;padding:calc(var(--u)*18) calc(var(--u)*18) calc(var(--u)*12) calc(var(--u)*22);animation:lcb 1.6s steps(8) infinite}.lc b:nth-child(2){animation-delay:.2s}.lc b:nth-child(3){animation-delay:.4s}.lc b:nth-child(4){animation-delay:.6s}@keyframes lcb{0%,40%,100%{transform:none}20%{transform:translateY(-14%)}}
+.ln{display:flex;align-items:center;gap:calc(var(--u)*14);font:400 calc(var(--u)*46)/1 var(--dg)}.ln .ico{height:calc(var(--u)*44)}.ln.hit{animation:lnh .3s steps(4)}@keyframes lnh{0%{transform:scale(1.18)}100%{transform:none}}
+[data-phase=lobby] .mid{visibility:hidden}
+#panel .go{margin-top:18px}#go{width:100%;min-height:52px;font-size:16px}#go.on{background:#ffc53d;color:#1c1533}#go.on:hover{background:#ffd469}

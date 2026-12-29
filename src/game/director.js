@@ -25,16 +25,24 @@ export class Director {
   }
   /** 记一次动作；没入场的顺便入场 */
   touch(m) { const p = this.players.map.get(m.uniqueId) || this.players.join(m.uniqueId, m.nickname, !this.canJoin(), m.you); p.act = this.total; return p; }
-  canJoin() { return this.phase === 'boot' || this.phase === 'intro' || this.phase === 'podium' || (this.round === 1 && ['rule', 'show', 'choose', 'replay'].includes(this.phase)); }
+  canJoin() { return this.phase === 'boot' || this.phase === 'lobby' || this.phase === 'intro' || this.phase === 'podium' || (this.round === 1 && ['rule', 'show', 'choose', 'replay'].includes(this.phase)); }
   chat(m) {
-    const c = parseChoice(m.comment); this.hud.feed(m, c); if (c < 0) return; const p = this.touch(m); if (this.phase !== 'choose' && this.phase !== 'replay') return; const was = p.choice; this.players.choose(p, c, this.boxMode); if (was !== p.choice) p.used = this.phase === 'replay' ? this.savedPt : this.pt; if (was !== c && p.you) this.audio.play('jump');
+    const c = parseChoice(m.comment); this.hud.feed(m, c); if (c < 0) return; const p = this.touch(m); if (this.phase !== 'choose' && this.phase !== 'replay' && this.phase !== 'lobby') return; const was = p.choice; this.players.choose(p, c, this.boxMode && this.phase !== 'lobby'); if (was !== p.choice) p.used = this.phase === 'replay' ? this.savedPt : this.pt; if (was !== c && p.you) this.audio.play('jump');
   }
   enter(phase) {
     this.phase = phase; this.pt = 0; const { theatre: S, arena: A, players: P, audio, view, live, hud } = this; const f = this['on_' + phase]; f?.call(this, S, A, P, audio, view, live, hud); hud.phase(phase, this);
   }
-  start() { S0(this); this.enter('intro'); }
+  /** wait=true 时先进等待大厅，由主播点开始；截图和测试直接开局 */
+  start(wait = false) { S0(this); this.enter(wait ? 'lobby' : 'intro'); }
+  /** 主播点“开始游戏” */
+  begin() { if (this.phase !== 'lobby') return; this.wantLobby = false; this.enter('intro'); this.arena.bridge(true); for (const p of this.players.list) if (p.state !== 'dead') this.players.go(p, -1); }
+  /** 等待大厅：发 A-D 就入场，还能在四座平台上跑着玩，顺便学会操作 */
+  on_lobby(S, A, P, audio, view, live, hud) {
+    this.wantLobby = false; this.idle = 0; this.round = 0; const th = THEMES[(this.game + this.themeOff) % THEMES.length]; view.setTheme(th); this.sea.setTheme(th); view.push = 0; view.beat = 0; S.clear(); S.crowd.begin(); S.crowd.end(); S.bubble(null); S.spotTo = 0; S.darkTo = 0; S.setStage('arcade'); S.curtain(0); A.rebuild(); A.setOptions(null); A.showHolo(false); A.bridge(true); P.sealed.clear();
+    for (const p of P.list.slice()) if (this.total - p.act >= 2 && !(p.pass > 0)) P.leave(p.id); P.reset(); for (const p of P.list) { p.solo = false; P.go(p, -1); } audio.bgm = 'calm'; live.phase('lobby', {}); hud.lobby();
+  }
   on_intro(S, A, P) {
-    this.game++; this.round = 0; this.board.startGame(); const th = THEMES[(this.game - 1 + this.themeOff) % THEMES.length]; this.view.setTheme(th); this.sea.setTheme(th); S.clear(); S.bubble(null); S.setStage(this.r.pick(['farm', 'tavern', 'factory', 'arcade'])); S.curtain(0); A.rebuild(); A.setOptions(null); A.bridge(false); P.reset(); for (const p of P.list) { p.solo = false; p.wands = Math.max(0, (p.wands || 0) - (p.wandsOld || 0)); p.wandsOld = 0; } this.audio.bgm = 'calm'; this.view.push = 0; this.audio.play('fanfare');
+    this.game++; this.round = 0; this.board.startGame(); this.live.phase('intro', {}); const th = THEMES[(this.game - 1 + this.themeOff) % THEMES.length]; this.view.setTheme(th); this.sea.setTheme(th); S.clear(); S.bubble(null); S.setStage(this.r.pick(['farm', 'tavern', 'factory', 'arcade'])); S.curtain(0); A.rebuild(); A.setOptions(null); A.bridge(false); P.reset(); for (const p of P.list) { p.solo = false; p.wands = Math.max(0, (p.wands || 0) - (p.wandsOld || 0)); p.wandsOld = 0; } this.audio.bgm = 'calm'; this.view.push = 0; this.audio.play('fanfare');
   }
   /** 读题：幕布关着，先用一句话说清楚要看什么 */
   on_rule(S, A, P, audio) {
@@ -50,7 +58,7 @@ export class Director {
   on_special(S, A, P) { A.bridge(false); P.sealed.clear(); }
   on_choose(S, A, P, audio) { audio.bgm = 'rush'; A.bridge(true); audio.play('bridge'); A.showHolo(true); audio.play('holo'); if (this.q.hold === 'close') S.curtain(0); this.lastTick = 99; this.hideAt = 0.9; this.live.phase('choose', { quiz: this.q, round: this.round, dur: this.chooseDur }); }
   on_judge(S, A, P, audio) {
-    audio.bgm = 'none'; audio.play('lock'); A.bridge(false); P.lockBoxes(); this.steps = {}; P.safe = this.q.correct; for (const p of P.list) p.pick = p.choice; for (const p of A.plats) p.warn = 1; for (const p of P.list) if (p.state === 'alive') p.scared = p.at >= 0;
+    audio.bgm = 'none'; audio.play('lock'); A.bridge(false); P.lockBoxes(); this.steps = {}; P.safe = this.q.correct; for (const p of P.list) p.pick = p.choice; this.idle = P.list.some(p => p.pick >= 0) ? 0 : (this.idle || 0) + 1; for (const p of A.plats) p.warn = 1; for (const p of P.list) if (p.state === 'alive') p.scared = p.at >= 0;
     // 发呆没选台的人：由安全岛弹去随机错台（防挂机）
     const q = this.q; for (const p of P.list) if (p.state === 'alive' && p.at < 0 && !(p.pass > 0)) { p.box = 0; p.choice = this.r.pick([0, 1, 2, 3].filter(i => i !== q.correct)); P.seat(p, p.choice); const s = P.slot(p); p.fx = { k: 'fly', t: -0.1, a: p.pos.clone(), b: { x: s[0], y: 0, z: s[1] } }; p.path = []; }
     const wrong = [0, 1, 2, 3].filter(i => i !== q.correct), n = P.counts().c; const last = wrong.sort((a, b) => n[b] - n[a] || (b === q.trap) - (a === q.trap))[0]; this.last = last; this.cold = wrong.filter(i => i !== last); this.gims = this.r.sample(GIMMICKS, 3); if (this.forceGim) this.gims[2] = this.forceGim; this.dead = 0;
@@ -81,8 +89,8 @@ export class Director {
         once('d', 3.65, () => { view.push = 0; this.exec(this.last, this.gims[2]); P.liftRest(); }); once('w', 4.15, () => { const p = A.plats[q.correct]; p.warn = 0; p.win = 1; audio.play('fanfare'); this.score(); const c = platPos(q.correct); for (let i = 0; i < 4; i++) this.sparks.burst(c.x + fx.f(-4, 4), 1, c.z + fx.f(-3, 3), [TEAM[q.correct], 0xffffff, 0xffe28a], 16, { speed: 11, s: 0.26, g: -9, drag: 0.8, life: 1.6, delay: i * 0.12 }); }); if (pt >= JUDGE) this.enter('reveal'); break;
       }
       case 'reveal': { const rt = pt - (q.hold === 'close' ? 0.45 : 0.05); if (rt > 0) this.dir.reveal(rt, dt); this.spotlight(pt); if (pt > this.rev + 0.5) this.enter('reset'); break; }
-      case 'reset': if (pt > 1.7) this.round >= ROUNDS ? this.enter('podium') : this.gap('show'); break;
-      case 'podium': S.fire(S.cues, pt); this.podiumDraw(t); if (pt > 2 && !this.climbed) { this.climbed = true; const rows = this.board.climb(); if (rows.length) hud.climb(rows, this.board.king); } hud.climbStep(pt - 2, i => audio.play(i < 0 ? 'fanfare' : 'count', i)); if (pt > 10) { S.crowd.begin(); S.crowd.end(); this.enter('intro'); } break;
+      case 'reset': if (pt > 1.7) this.idle >= 2 ? this.enter('lobby') : this.round >= ROUNDS ? this.enter('podium') : this.gap('show'); break;
+      case 'podium': S.fire(S.cues, pt); this.podiumDraw(t); if (pt > 2 && !this.climbed) { this.climbed = true; const rows = this.board.climb(); if (rows.length) hud.climb(rows, this.board.king); } hud.climbStep(pt - 2, i => audio.play(i < 0 ? 'fanfare' : 'count', i)); if (pt > 10) { S.crowd.begin(); S.crowd.end(); this.enter(this.wantLobby ? 'lobby' : 'intro'); } break;
     }
   }
   /** 揭晓时点名一个人：他的小人变大，横幅念出战绩；换了第一名就播登基动画 */
