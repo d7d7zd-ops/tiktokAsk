@@ -1,3 +1,4 @@
+import { setPhoto } from '../ui/photo.js';
 import { QuizMaster, ROUNDS, tierOf } from './ledger.js';
 import { Rng, fx } from '../core/rng.js';
 import { PLAY } from '../levels/play.js';
@@ -23,13 +24,14 @@ const AUTO = 15, GONE = 2;
 export class Director {
   constructor(o) { Object.assign(this, o); this.r = new Rng(o.seed); this.quiz = new QuizMaster(new Rng(o.seed ^ 0x77777777)); this.game = 0; this.total = 0; this.phase = 'boot'; this.pt = 0; this.force = null; this.log = []; this.dir = null; this.cd = null; this.hold = this.had = false; this.gone = 0; this.pace = PACE.normal; this.chooseDur = this.pace.choose; }
   bind(live) {
+    for (const k of ['member', 'chat', 'gift', 'like']) live.on(k, m => setPhoto(m.uniqueId, m.avatar));
     // 只进直播间不算参赛：发 A-D、送礼或点赞才入场。离开直播间的人在本题结束后清走
     live.on('leave', m => { const p = this.players.map.get(m.uniqueId); if (p) p.act = -99; }); live.on('chat', m => this.chat(m)); live.on('gift', m => { this.gifts.receive(m); this.touch(m); }); live.on('like', m => { this.likes.receive(m); this.touch(m); });
   }
   /** 记一次动作；没入场的顺便入场 */
   touch(m) { const p = this.players.map.get(m.uniqueId) || this.players.join(m.uniqueId, m.nickname, m.you); p.act = this.total; return p; }
   chat(m) {
-    const c = parseChoice(m.comment); this.hud.feed(m, c); if (c < 0) return; const p = this.touch(m); if (this.phase !== 'choose' && this.phase !== 'replay' && this.phase !== 'lobby') return; const was = p.choice; this.players.choose(p, c, this.boxMode && this.phase !== 'lobby'); if (was !== p.choice) p.used = this.phase === 'replay' ? this.savedPt : this.pt; if (was !== c && p.you) this.audio.play('jump');
+    const c = parseChoice(m.comment); this.hud.feed(m, c); this.players.call(m.uniqueId); if (c < 0) return; const p = this.touch(m); this.players.call(m.uniqueId); if (this.phase !== 'choose' && this.phase !== 'replay' && this.phase !== 'lobby') return; const was = p.choice; this.players.choose(p, c, this.boxMode && this.phase !== 'lobby'); if (was !== p.choice) p.used = this.phase === 'replay' ? this.savedPt : this.pt; if (was !== c && p.you) this.audio.play('jump');
   }
   enter(phase) {
     this.phase = phase; this.pt = 0; const { theatre: S, arena: A, players: P, audio, view, live, hud } = this; const f = this['on_' + phase]; f?.call(this, S, A, P, audio, view, live, hud); hud.phase(phase, this);

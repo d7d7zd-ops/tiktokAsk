@@ -3,6 +3,8 @@ import { ROUNDS } from '../game/ledger.js';
 import { GIFTS } from '../game/gifts.js';
 import { TINT, TEAM, LETTERS } from '../vox/palette.js';
 import { avatar } from './avatar.js';
+import { photoEl } from './photo.js';
+import { Signs } from './signs.js';
 import { pixText } from './cutin.js';
 import { platPos, PLAT } from '../world/arena.js';
 
@@ -25,15 +27,15 @@ export class Hud {
     this.pips = el('pips', mid); this.pip = Array.from({ length: ROUNDS }, (_, i) => { const d = el('pip', this.pips); if (i === ROUNDS - 1) d.classList.add('boss'); return d; });
     this.timer = el('timer', mid); this.num = el('num', this.timer); this.bar = el('bar', this.timer); this.cells = Array.from({ length: 12 }, () => el('cell', this.bar));
     this.pop = el('pop', mid); const a = el('stat', this.pop), g = el('stat ghosts', this.pop); img('heart', 'red', a); this.alive = el('', a, 'span'); img('ghost', 'cyan', g); this.ghosts = el('', g, 'span');
-    this.cnt = LETTERS.map((_, i) => { const d = el('cnt', root); d.style.setProperty('--c', hex(TEAM[i])); return d; });
-    this.tags = Array.from({ length: 12 }, () => { const d = el('tag', root); d.hidden = true; d.b = el('', d, 'b'); d.s = el('', d, 'span'); return d; });
+    this.signs = new Signs(root); this.cnt = LETTERS.map((_, i) => { const d = el('cnt', root); d.style.setProperty('--c', hex(TEAM[i])); return d; });
+    this.t3 = el('three', root); this.t3.hidden = true;
     this.big = el('big', root); this.toast = el('toast', root); this.feedEl = el('feed', root); this.pod = el('podium', root); this.title = el('title', root); this.title.innerHTML = '<b>VOXEL</b><b>WATCH!</b>'; this.clock = () => 0; this.qa = el('ask', root); this.qz = el('zh', this.qa, 'p'); this.qn = el('en', this.qa, 'p'); this.lb = el('likes', root); img('heart', 'red', this.lb); this.lf = el('fill', el('track', this.lb)); this.lt = el('lt', this.lf.parentNode); this.lt.innerHTML = '<span class="zh">点赞集满，再看一次题目</span> <span class="en">LIKE to replay</span>'; this.ls = el('ls', this.lb, 'b'); this.gb = el('gifts', root); this.menu = el('menu', root); this.cell = Object.fromEntries(Object.entries(GIFTS).map(([k, g]) => { const c = el('slot', this.menu); img(g.icon, g.color, c); img(g.fx, 'red', c).classList.add('fx'); return [k, c]; })); this.head = el('headline', root); this.qe = el('gqueue', root); this.o = [0, 0]; this.gl = [];
   }
   phase(p, d) {
     if (p !== 'rule') { this.db?.remove(); this.db = null; } if (p !== 'lobby') { this.lo?.remove(); this.lo = null; }
     this.root.dataset.phase = p; this.pip.forEach((e, i) => { e.classList.toggle('on', i < d.round); e.classList.toggle('now', i === d.round - 1); });
     if (p !== 'reveal') this.spot(null); if (p !== 'podium') { this.cl?.e.remove(); this.cl = null; } if (p === 'reveal') return; this.toast.replaceChildren(); this.toast.className = 'toast'; this.root.classList.remove('toasting'); if (p !== 'judge' && p !== 'replay') this.big.textContent = '';
-    if (p === 'podium') { this.pod.replaceChildren(...[1, 0, 2].filter(i => d.champs[i]).map(i => { const e = el('champ c' + i), n = el('', e, 'span'); n.textContent = d.champs[i].name; const w = el('', e, 'small'); w.textContent = d.champs[i].game + ' 分'; return e; })); } else this.pod.replaceChildren();
+    if (p === 'podium') { this.pod.replaceChildren(...[1, 0, 2].filter(i => d.champs[i]).map(i => { const e = el('champ c' + i), n = (e.append(photoEl(d.champs[i].id)), el('', e, 'span')); n.textContent = d.champs[i].name; const w = el('', e, 'small'); w.textContent = d.champs[i].game + ' 分'; return e; })); } else this.pod.replaceChildren();
   }
   count(n) { if (n > 0 && n <= 3) this.flash(String(n)); }
   flash(t, cls = '') { this.big.textContent = t; this.big.className = 'big'; void this.big.offsetWidth; this.big.className = 'big go ' + cls; }
@@ -82,7 +84,7 @@ export class Hud {
   headline(name, id) { this.head.replaceChildren(); this.head.className = 'headline'; if (!name) return; img(GIFTS[id].icon, GIFTS[id].color, this.head); el('', this.head, 'span').textContent = name; void this.head.offsetWidth; this.head.className = 'headline go'; }
   heal(n) { this.flash('+' + n, 'love'); }
   feed(m, c) {
-    const e = el('msg' + (m.you ? ' you' : '')); const av = el('av', e); av.style.background = `hsl(${[...m.uniqueId].reduce((a, x) => a * 31 + x.charCodeAt(0) | 0, 7) >>> 0 % 360} 65% 60%)`; const b = el('body', e), n = el('', b, 'i'); n.textContent = m.nickname; const s = el('', b, 'span'); s.textContent = m.comment; if (c >= 0) { s.className = 'vote'; s.style.setProperty('--c', hex(TEAM[c])); }
+    const e = el('msg' + (m.you ? ' you' : '')); e.append(photoEl(m.uniqueId, 'av')); const b = el('body', e), n = el('', b, 'i'); n.textContent = m.nickname; const s = el('', b, 'span'); s.textContent = m.comment; if (c >= 0) { s.className = 'vote'; s.style.setProperty('--c', hex(TEAM[c])); }
     this.feedEl.append(e); while (this.feedEl.children.length > 7) this.feedEl.firstChild.remove();
   }
   /** 头顶（名牌位置）的屏幕坐标，0~1 */
@@ -96,8 +98,15 @@ export class Hud {
     const ch = dir.phase === 'choose', left = ch ? Math.max(0, dir.chooseDur - dir.pt) : 0; set(this.num, ch ? '' + Math.ceil(left) : ''); this.timer.classList.toggle('hot', ch && left <= 3); const n = Math.ceil(left / dir.chooseDur * 12); this.cells.forEach((e, i) => e.classList.toggle('on', i < n));
     const W = this.view.w, H = this.view.h, o = this.o, at = (e, x, y) => { e.style.transform = `translate(${(x * W).toFixed(1)}px,${(y * H).toFixed(1)}px) translate(-50%,-50%)`; };
     this.cnt.forEach((e, i) => { const p = platPos(i), v = ['choose', 'replay', 'judge'].includes(dir.phase) ? c[i] : 0, on = v > 0 && dir.arena.plats[i].alive && !(dir.boxMode && dir.phase !== 'judge'); e.classList.toggle('on', on); if (!on) return; set(e, '' + v); this.view.project(p.x + (i % 2 ? -1 : 1) * 4.6, 0, p.z + PLAT.d / 2 + 0.2, o); at(e, o[0], o[1]); });
-    // 名牌：自己、戴皇冠的、刚发弹幕的
-    const L = []; if (dir.phase !== 'podium' && dir.phase !== 'intro') { for (const p of players.list) if (p.state !== 'dead' && (p.you || p.id === dir.board.king || (p.rank > 0 && p.rank <= 3) || p.pop > 0 || p.tagT > players.t)) L.push(p); L.sort((a, b) => b.you - a.you || (a.crown || 9) - (b.crown || 9) || b.pop - a.pop); }
-    this.tags.forEach((e, i) => { const p = L[i]; e.hidden = !p; if (!p) return; set(e.b, (p.rank > 0 && p.rank <= 10 ? '#' + p.rank + ' ' : '') + (p.shield > 0 ? '♥' + p.shield + ' ' : '') + (p.pass > 0 ? '✓' + p.pass + ' ' : '') + (p.state === 'ghost' && p.gs > 0 ? p.gs + '/2 ' : '')); set(e.s, p.name); e.classList.toggle('you', p.you); for (const n of [1, 2, 3]) e.classList.toggle('k' + n, p.crown === n); this.headAt(p, o); at(e, Math.min(0.9, Math.max(0.1, o[0])), Math.max(0.505, o[1])); });
+    if (dir.phase === 'podium' || dir.phase === 'intro') this.signs.clear(); else this.signs.update(t, W, H, players.list, this.headAt.bind(this), this.keep(dir)); this.three(dir);
+  }
+  /** 答案图标在屏幕上的位置 [x, y, w, h]，头像不许挡 */
+  keep(dir) {
+    const out = [], a = [0, 0], b = [0, 0]; dir.arena.plats.forEach((p, i) => { if (!p.alive || !p.holo.visible || !p.item) return; const c = platPos(i), x = c.x + (i % 2 ? -0.5 : 0.5), z = c.z - 1.7; this.view.project(x - 2.3, 5.1, z, a); this.view.project(x + 2.3, 2, z, b); out.push([a[0], a[1], b[0] - a[0], b[1] - a[1]]); }); return out;
+  }
+  /** 常驻小条：本局前三名的头像和分数，每题揭晓后更新 */
+  three(dir) {
+    const T = ['lobby', 'intro', 'podium', 'boot'].includes(dir.phase) ? [] : dir.board.top('game', 3), k = T.map(e => e.id + ':' + e.game).join('|'); if (k === this.tk) return; const old = this.tr || new Map(); this.tk = k; this.tr = new Map(T.map((e, i) => [e.id, i])); this.t3.hidden = !T.length; if (!T.length) return;
+    const h = el('t3h', null, 'p'); h.textContent = this.lang === 'en' ? 'THIS GAME' : '本局前三'; this.t3.replaceChildren(h, ...T.map((e, i) => { const r = el('t3r c' + (i + 1) + (old.get(e.id) === i ? '' : ' new')), n = el('', null, 'span'), c = el('', null, 'b'); n.textContent = e.name; c.textContent = e.game; r.append(photoEl(e.id), n, c); return r; }));
   }
 }

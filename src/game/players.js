@@ -51,6 +51,8 @@ export class Players {
     p.sl = this.lv[p.sk]; const at = p.at, g = p.state === 'ghost', S = g ? GSLOT : levels(p.sk)[this.lv[p.sk]], i = p.si, ring = g ? Math.floor(i / 30) : 0, q = S[g ? (i * 11) % S.length : i % S.length], o = i >= S.length ? 0.55 : 0, c = at < 0 ? { x: 0, z: 0 } : platPos(at);
     if (g && at < 0) return [Math.sin(i * 2.4) * (2.4 + (i % 3) * 0.7 + ring * 0.5), Math.cos(i * 1.7) * (8.2 + (ring % 3) * 0.7)]; if (g) { const a = ring * 0.11, k = 1 + (ring % 4) * 0.11; return [c.x + q[0] * k * Math.cos(a) - q[1] * Math.sin(a) * 0.5, c.z + q[1] * k + Math.sin(a * 3) * 0.4]; } return [c.x + q[0] + o, c.z + q[1] + o * 0.8];
   }
+  /** 发了弹幕（不限字母）：放大、名牌点亮、脚下光圈 3 秒，方便找到自己 */
+  call(uid) { const p = this.map.get(uid); if (!p) return; p.callT = this.t + 3; p.bump = Math.max(p.bump || 0, 0.8); }
   /** 观众发来台号 */
   choose(p, i, boxMode) {
     if (this.sealed.has(i)) { p.bump = 1; return; } p.choice = i; p.last = this.t; p.pop = 1; if (p.state === 'dead') return;
@@ -64,7 +66,7 @@ export class Players {
     } p.path.push(s);
   }
   /** 当前应有体型：王冠 + 仙女棒累计，黄金巨人保底 */
-  sizeOf(p) { return (p.starT > this.t ? 1 : this.crowdScale(p)) * Math.max(p.starT > this.t ? 2.5 : 0, p.solo ? 2 : [1, 1.4, 1.3, 1.2][p.crown || 0] + 0.11 * Math.min(10, p.wands || 0), p.goldLeft > 0 ? 2.7 : 1); }
+  sizeOf(p) { return (p.starT > this.t ? 1 : this.crowdScale(p)) * (p.callT > this.t ? 1.2 : 1) * Math.max(p.starT > this.t ? 2.5 : 0, p.solo ? 2 : [1, 1.4, 1.3, 1.2][p.crown || 0] + 0.11 * Math.min(10, p.wands || 0), p.goldLeft > 0 ? 2.7 : 1); }
   /** 收到强化礼物时走到安全岛最前排，别埋在人堆里 */
   toFront(p) { if (p.state === 'alive' && p.at < 0 && !p.box) { p.path = [[this.r.f(-1.6, 1.6), 8.6]]; } }
   /** 巨人落地：把旁边的人震得跳起来 */
@@ -103,7 +105,7 @@ export class Players {
       if (this.scatter && !moving) { e.al = e.ar = 2.7; const q = Math.hypot(e.x, e.z) || 1; e.x += Math.sin(t * 50 + p.ph) * 0.05; if (q < 3.4) { p.pos.x += p.pos.x / q * dt * 1.5; p.pos.z += p.pos.z / q * dt * 3; } }
       if (p.bump > 0) e.y += Math.abs(Math.sin(p.bump * Math.PI)) * 1.3 * Math.min(1, p.bump + 0.3); if (p.loveT > t && Math.random() < dt * 2) this.sparks.emit(e.x, 2.2 * B, e.z, 0xff6fae, { s: 0.24, life: 0.8, g: 2, v: [0, 1.5, 0] });
       if (p.spawn < 0.55) e.y += 11 * (1 - outBounce(p.spawn / 0.55)); if (p.pop) { e.sy = (e.sy || 1) * (1 + p.pop * 0.25); }
-      p.box = p.box ? Math.min(1, p.box + dt * 5) : 0; p.hy = e.y;
+      p.box = p.box ? Math.min(1, p.box + dt * 5) : 0; p.hy = e.y; if (p.callT > t) C.halo.push({ color: 'yellow', x: e.x, y: 0.06, z: e.z, ry: t * 2, s: 1.1 * Math.max(0.8, B) * Math.min(1, (p.callT - t) * 4) });
       if (p.box) { const k = outBack(p.box); C.box.push({ ...e, s: e.s * k * 1.08 * (p.you || p.shield > 0 || p.wands > 0 ? 1 : this.boxK), rz: Math.sin(f * 6) * 0.08 }); } else C.add({ ...e, crown: p.crown }); this.badges(p, e, t);
     } C.end();
   }

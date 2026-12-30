@@ -6,6 +6,7 @@ import { Rng } from '../core/rng.js';
  *   gift   { uniqueId, nickname, gift: 'wand'.. 或 giftName: '仙女棒'.., repeatCount }  连击礼物请传“新增数量”
  *   like   { uniqueId, nickname, likeCount }  likeCount 传这一批新增的赞，不是累计 totalLikeCount
  *   member { uniqueId, nickname }
+ *   以上事件都可以带 avatar（头像网址，TikTok 的 profilePictureUrl）；不带就用模拟头像
  * 接真实接口时：新建一个同样 emit 这两个事件的类，在 main.js 里替换 MockLive 即可。
  */
 export class LiveSource {
