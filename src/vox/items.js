@@ -76,7 +76,7 @@ const I = {
   fxlife: `..yyy............|.y...y...........|..yyy............|.................|.eeeee........w..|.ekeke....w..ww..|.eeeee...www..w..|.eeeee....w...w..|bbbbbbb......www.|bbbbbbb..........|ebbbbbe..........|.bb.bb...........|.kk.kk...........`,
   fxback: `rr.rr.......www..|rprrr...w.....w..|rrrrr..www..www..|.rrr....w.....w..|..r.........www..|.................|.................|..lll...w...eee..|.lllll..ww..kek..|.lklkl..www.eee..|.lllll..ww..bbb..|.l.l.l..w...b.b..|.................`,
   fxgold: `.................|.y.y.y...........|.yyyyy...........|.yyyyy...........|.yyyyy.........g.|.ykyky........gg.|.yyyyy...g...gg..|.yyyyy...gg.gg...|ooooooo...ggg....|ooooooo....g.....|yoooooy..........|.oo.oo...........|.kk.kk...........`,
-  gcrate: `...rrwrr...|.rrrwwwrrr.|rrrwwwwwrrr|r..w...w..r|.d..d.d..d.|..d.....d..|.yyyyyyyyy.|.y11www11y.|.y1111w11y.|.y111w111y.|.y1111111y.|.y111w111y.|.yyyyyyyyy.`,
+  gcrate: `...rrwrr...|.rrrwwwrrr.|rrrwwwwwrrr|r..w...w..r|.d..d.d..d.|..d.....d..|.yyyyyyyyy.|.y1111111y.|.y11111w1y.|.y1w11w11y.|.y11ww111y.|.y1111111y.|.yyyyyyyyy.`,
   beaker: `llllllll...|.l.....l...|.lk....l...|.l.....l...|.lkk...l...|.l11111l...|.lk1111l...|.l11111l...|.lkk111l...|.l11111l...|.lllllll...`,
   one: `....yyy....|...yyyy....|..yyyyy....|....yyy....|....yyy....|....yyy....|....yyy....|....yyy....|..yyyyyyy..|..ooooooo..`,
 };

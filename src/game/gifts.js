@@ -19,7 +19,7 @@ export const GIFTS = {
 /** 仙女棒：一题里每送满这么多根放一次烟花 */
 const FULL = 10;
 const BY_NAME = Object.fromEntries(Object.entries(GIFTS).map(([k, g]) => [g.name, k]));
-export const resolveGift = e => (GIFTS[e.gift] ? e.gift : BY_NAME[e.giftName] || null);
+export const resolveGift = e => (Object.hasOwn(GIFTS, e.gift || '') ? e.gift : Object.hasOwn(BY_NAME, e.giftName || '') ? BY_NAME[e.giftName] : null);
 
 const _p = new THREE.Vector3();
 export class Gifts {
@@ -30,7 +30,7 @@ export class Gifts {
     const p = players.map.get(e.uniqueId) || players.join(e.uniqueId, e.nickname, e.you); p.tagT = players.t + 5;
     const key = p.id + id, c = this.combo.get(key), k = c && players.t - c.t < 6 ? c.n + n : n; this.combo.set(key, { n: k, t: players.t });
     hud.gift(p.name, id, k); if (id === 'wand') this.G.cutin?.head(p, n >= FULL); else this.G.cutin?.push(p.id, p.name, id, k, n); audio.play('gift', { wand: 0, mirror: 2, battery: 3 }[id] ?? 4);
-    if (GIFTS[id].big) { for (let i = 0; i < n; i++) this.queue.push({ id, uid: p.id, name: p.name, skin: p.skin, color: p.color }); }
+    if (GIFTS[id].big) { const q = this.queue.find(x => x.uid === p.id); if (q) q.n += n; else this.queue.push({ id, uid: p.id, name: p.name, skin: p.skin, color: p.color, n }); }
     else if (id === 'wand') this.wand(p, k, n);
     else for (let i = 0; i < n; i++) this.wait.push({ id, uid: p.id });
   }
@@ -40,8 +40,8 @@ export class Gifts {
     if (id === 'mirror') return ph === 'choose' && dir.pt > 0.7 && !this.mirroring && this.mirrors < 2 && left > 3.2 && arena.plats.every(p => p.alive);
     if (id === 'heart') return !this.hearting && (ph === 'rule' || ph === 'show' || ph === 'intro' || ph === 'lobby' || (ph === 'choose' && left > 4)); return true;
   }
-  /** 取下一个插播专场；每个间隙一场，剩下的排到下一关后 */
-  take(count) { if (count >= 1 || !this.queue.length) return null; return this.queue.shift(); }
+  /** 排队的空投合成一场：第一位登台，其他人同时生效，谁都不用多等一题 */
+  take(count) { if (count >= 1 || !this.queue.length) return null; const all = this.queue; this.queue = []; return { ...all[0], all }; }
   onRound() { this.mirrors = 0; }
   anim(dur, fn, objs = [], end) { const root = this.G.view.scene; objs.forEach(o => root.add(o)); this.anims.push({ t: 0, dur, fn, end: () => { objs.forEach(o => root.remove(o)); end?.(); } }); }
   update(dt) {
@@ -107,7 +107,7 @@ export class Gifts {
   }
   // ———————— 插播专场 ————————
   begin(e) {
-    this.show = e; const { theatre: S, arena, audio, hud } = this.G; S.clear(); S.bubble(null); S.curtain(0); S.setStage('arcade'); arena.showHolo(false); hud.headline(e.name, e.id); audio.bgm = 'none'; this.dropInit(e);
+    this.show = e; const { theatre: S, arena, audio, hud } = this.G; S.clear(); S.bubble(null); S.curtain(0); S.setStage('arcade'); arena.showHolo(false); hud.headline(e.name + (e.all.length > 1 ? ' +' + (e.all.length - 1) : ''), e.id); audio.bgm = 'none'; this.dropInit(e);
   }
   finish() { const { players, arena, view } = this.G; players.dance = false; players.scatter = 0; arena.party = false; view.push = 0; view.tkey.color.setHex(0xfff0d6); this.G.hud.headline(null); this.G.theatre.spotTo = 0; }
   /** 前半场空投砸箱子，箱子一炸开就拉幕蹦迪 */
@@ -131,7 +131,7 @@ export class Gifts {
   }
   dropInit(e) {
     const { players, view, audio } = this.G; audio.play('siren'); players.scatter = 1; view.push = 0.5; this.f = {}; this.cr = new THREE.Group();
-    this.box = vmesh('dropbox', () => { const v = new Vox(); v.box(-5, 0, -5, 10, 9, 10, (x, y, z) => { const ex = x === -5 || x === 4, ez = z === -5 || z === 4, ey = y === 0 || y === 8; return ex + ez + ey > 1 ? 0xffc933 : Math.abs(x + 0.5) < 1 || Math.abs(z + 0.5) < 1 ? 0xe2373f : 0x7d5ae0; }); const q = ['0110', '1001', '0001', '0010', '0010', '0000', '0010']; q.forEach((r, y) => [...r].forEach((p, x) => p === '1' && v.set(x - 2, 7 - y, 5, 0xffffff, { g: 0.35 }))); return v; }, { s: 0.52, anchor: [0, 0, 0] });
+    this.box = vmesh('dropbox', () => { const v = new Vox(); v.box(-5, 0, -5, 10, 9, 10, (x, y, z) => { const ex = x === -5 || x === 4, ez = z === -5 || z === 4, ey = y === 0 || y === 8; return ex + ez + ey > 1 ? 0xffc933 : Math.abs(x + 0.5) < 1 || Math.abs(z + 0.5) < 1 ? 0xe2373f : 0x7d5ae0; }); const q = ['000001', '000011', '100110', '111100', '011000']; /* 打勾，不用问号：效果固定，不做盲盒包装 */ q.forEach((r, y) => [...r].forEach((p, x) => p === '1' && v.set(x - 3, 6 - y, 5, 0xffffff, { g: 0.35 }))); return v; }, { s: 0.52, anchor: [0, 0, 0] });
     this.chute = vmesh('chute', () => { const v = new Vox(); for (let x = -8; x < 8; x++) for (let z = -8; z < 8; z++) { const d = Math.hypot(x + 0.5, z + 0.5); if (d < 8) v.set(x, Math.round(Math.sqrt(64 - d * d) * 0.6), z, ((Math.atan2(z + 0.5, x + 0.5) / TAU + 0.5) * 8 | 0) % 2 ? 0xff4d5e : 0xffffff); } for (const [x, z] of [[-5, -5], [4, -5], [-5, 4], [4, 4]]) v.box(x, -5, z, 1, 6, 1, 0xd9dcf2); return v; }, { s: 0.52, anchor: [0, 0, 0] }); this.chute.position.y = 7.4;
     this.plane = vmesh('plane', () => { const v = new Vox(), a = 0x5f74c9, r = 0xffc53d; v.box(-10, 0, -2, 20, 4, 4, (x, y) => (y === 1 ? r : a)).box(10, 1, -1, 2, 2, 2, r).box(-2, 1, -12, 5, 1, 24, a).box(-2, 1, -12, 5, 1, 3, r).box(-2, 1, 9, 5, 1, 3, r).box(-10, 2, -5, 3, 1, 10, a).box(-10, 4, -1, 3, 4, 2, r).box(5, 3, -2, 3, 2, 4, 0x4a8cf7); for (const z of [-7, 6]) v.box(3, 0, z, 3, 2, 2, 0x6a748f); return v; }, { s: 0.5, anchor: [0, 0, 0] });
     this.cr.add(this.box, this.chute); this.cr.position.y = 60; view.scene.add(this.cr, this.plane); this.plane.position.set(-60, 11, 8); void e;
@@ -143,8 +143,8 @@ export class Gifts {
     once('land', L, () => { audio.play('smash'); view.shake = 1; this.ring(0, DZ, 0xffe28a, 10, 50); debris.burst(0, 0.4, DZ, [0xe9e2f2, 0xa9adc9, 0xffffff], 34, { speed: 10, s: 0.38, spread: 2 }); players.list.forEach(p => (p.bump = 1.8)); }); [3.35, 3.95, 4.5].forEach((s, i) => once('k' + i, s, () => { audio.play('knock', i); view.shake = 0.25 + i * 0.2; sparks.burst(0, 4.6, DZ, [0xffe28a, 0xffffff], 10 + i * 8, { speed: 6 + i * 2, s: 0.22 }); }));
     once('open', X, () => {
       audio.play('jackpot'); view.flash = 0.55; view.shake = 1.1; this.cr.visible = false; debris.burst(0, 2.4, DZ, [0x7d5ae0, 0xe2373f, 0xffc933], 90, { speed: 16, s: 0.52, spread: 2.2, life: 2 }); this.ring(0, DZ, 0xffc933, 15, 70);
-      const e = this.show, p = players.map.get(e.uid); if (p) { players.reviveCenter(p); p.pos.set(0, 0, DZ); p.path = []; p.goldLeft = (p.goldLeft || 0) + 5; p.pass = (p.pass || 0) + 5; p.passT = players.t; p.crown = true; p.tagT = players.t + 9; p.fx = null; p.bump = 2.4; p.size = 0.5; }
-      players.list.forEach(q => { if (q !== p) q.bump = 1.4; });
+      const e = this.show; for (const g of e.all) { const p = players.map.get(g.uid); if (!p) continue; players.reviveCenter(p); if (g.uid === e.uid) p.pos.set(0, 0, DZ); p.path = []; p.goldLeft = (p.goldLeft || 0) + 5 * g.n; p.pass = (p.pass || 0) + 5 * g.n; p.passT = players.t; p.crown = true; p.tagT = players.t + 9; p.fx = null; p.bump = 2.4; p.size = 0.5; }
+      players.list.forEach(q => { if (q.id !== e.uid) q.bump = 1.4; });
       players.scatter = 0; players.dance = true; arena.party = true; audio.bgm = 'party'; this.partyInit(this.G.theatre, e); this.G.theatre.curtain(1);
     });
     if (t > X && t < X + 2.8) { for (let i = 0; i < 3; i++) if (Math.random() < dt * 45) debris.emit(fx.f(-17, 17), 17, fx.f(-9, 11), fx.pick([0xffc933, 0xffe28a, 0xffb020]), { s: 0.42, flat: 1, life: 2, g: -16, floor: 0.1, spin: 12 }); } once('chime', X + 0.7, () => audio.play('fanfare')); if (t > X + 0.3) view.push = 0;

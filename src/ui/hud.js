@@ -39,7 +39,7 @@ export class Hud {
     if (p !== 'rule') { this.db?.remove(); this.db = null; } if (p !== 'lobby') { this.lo?.remove(); this.lo = null; }
     this.root.dataset.phase = p; this.pip.forEach((e, i) => { e.classList.toggle('on', i < d.round); e.classList.toggle('now', i === d.round - 1); });
     if (p !== 'reveal') this.spot(null); if (p !== 'reset') this.roll(null); if (p !== 'podium') { this.cl?.e.remove(); this.cl = null; } if (p === 'reveal') return; this.toast.replaceChildren(); this.toast.className = 'toast'; this.root.classList.remove('toasting'); if (p !== 'judge' && p !== 'replay') this.big.textContent = '';
-    if (p === 'podium') { this.pod.replaceChildren(...[1, 0, 2].filter(i => d.champs[i]).map(i => { const e = el('champ c' + i), n = (e.append(photoEl(d.champs[i].id)), el('', e, 'span')); n.textContent = d.champs[i].name; const w = el('', e, 'small'); w.textContent = d.champs[i].game + ' 分'; return e; })); } else this.pod.replaceChildren();
+    if (p === 'podium') { this.pod.replaceChildren(...[1, 0, 2].filter(i => d.champs[i]).map(i => { const e = el('champ c' + i), n = (e.append(photoEl(d.champs[i].id)), el('', e, 'span')); n.textContent = d.champs[i].name; const w = el('', e, 'small'); w.textContent = d.champs[i].game + (this.lang === 'en' ? ' PTS' : ' 分'); return e; })); } else this.pod.replaceChildren();
   }
   count(n) { if (n > 0 && n <= 3) this.flash(String(n)); }
   flash(t, cls = '') { this.big.textContent = t; this.big.className = 'big'; void this.big.offsetWidth; this.big.className = 'big go ' + cls; }
@@ -87,7 +87,7 @@ export class Hud {
   likeFull() { this.lb.classList.remove('full'); void this.lb.offsetWidth; this.lb.classList.add('full'); }
   /** 礼物横幅：同一人连击只刷新数字 */
   gift(name, id, n) {
-    const g = GIFTS[id], m = this.cell[id]; m.classList.remove('hit'); void m.offsetWidth; m.classList.add('hit'); let b = this.gl.find(x => x.k === name + id); if (!b) { const e = el('gift t' + (g.cost >= 199 ? 3 : g.cost >= 19 ? 2 : 1), this.gb); img(g.icon, g.color, e); const w = el('', e); el('', w, 'i').textContent = name; el('', w, 'em').textContent = g.name; b = { k: name + id, e, x: el('', e, 'b') }; this.gl.push(b); while (this.gl.length > 2) this.gl.shift().e.remove(); }
+    const g = GIFTS[id], m = this.cell[id]; m.classList.remove('hit'); void m.offsetWidth; m.classList.add('hit'); let b = this.gl.find(x => x.k === name + id); if (!b) { const e = el('gift t' + (g.cost >= 199 ? 3 : g.cost >= 19 ? 2 : 1), this.gb); img(g.icon, g.color, e); const w = el('', e); el('', w, 'i').textContent = name; el('', w, 'em').textContent = this.lang === 'en' ? g.en : g.name; b = { k: name + id, e, x: el('', e, 'b') }; this.gl.push(b); while (this.gl.length > 2) this.gl.shift().e.remove(); }
     b.x.textContent = '×' + n; b.x.className = ''; void b.x.offsetWidth; b.x.className = 'hit'; b.until = this.clock() + (g.cost >= 199 ? 6 : 3.6);
   }
   queue(q) { const k = q.slice(0, 5).map(x => x.id).join(); if (k === this.qk) return; this.qk = k; this.qe.replaceChildren(...q.slice(0, 5).map(x => { const i = img(GIFTS[x.id].icon, GIFTS[x.id].color, null); return i; })); }
@@ -125,7 +125,7 @@ export class Hud {
   /** 队长旗：插在答案牌内侧，和答案牌一样不被人群挡住 */
   leads(dir, players, at) {
     // 礼物条上的副标题：差几根夺旗 / 已是队长 / 等选答案
-    const F = dir.flags, en = this.lang === 'en'; for (const r of this.gl) if (r.uid) { const g = F.gap(r.uid), st = F.stock(r.uid), m = r.e.querySelector('em'), t = g > 0 ? (en ? g + ' MORE TO LEAD' : `再送${g}根夺旗`) : st ? (en ? 'PICK TO PLANT' : '选答案就插旗') : F.hold.includes(r.uid) ? (en ? 'CAPTAIN!' : '当上队长!') : GIFTS.wand.name; if (m.textContent !== t) { m.textContent = t; m.className = g > 0 ? 'need' : ''; } }
+    const F = dir.flags, en = this.lang === 'en'; for (const r of this.gl) if (r.uid) { const g = F.gap(r.uid), st = F.stock(r.uid), m = r.e.querySelector('em'), t = g > 0 ? (en ? g + ' MORE TO LEAD' : `再送${g}根夺旗`) : st ? (en ? 'PICK TO PLANT' : '选答案就插旗') : F.hold.includes(r.uid) ? (en ? 'CAPTAIN!' : '当上队长!') : en ? GIFTS.wand.en : GIFTS.wand.name; if (m.textContent !== t) { m.textContent = t; m.className = g > 0 ? 'need' : ''; } }
     this.fk = []; const on = ['choose', 'replay', 'judge', 'reveal'].includes(dir.phase), o = this.o; this.fg.forEach((f, i) => {
       const id = on ? dir.flags.hold[i] : null, p = id && players.map.get(id), pl = dir.arena.plats[i], up = !!p && pl.alive; f.e.classList.toggle('fall', !!p && !pl.alive); if (!p) { if (!f.e.hidden) { f.e.hidden = true; f.k = ''; } return; }
       if (f.k !== id) { f.k = id; f.ph?.remove(); f.ph = photoEl(id); f.h.prepend(f.ph); f.n.textContent = p.name; f.e.hidden = false; f.e.classList.remove('in'); void f.e.offsetWidth; f.e.classList.add('in'); } const t = '×' + dir.flags.count(id); if (f.x.textContent !== t) { f.x.textContent = t; const c = dir.flags.count(id); f.e.dataset.t = tier(c); f.b.style.width = toNext(c) * 100 + '%'; }

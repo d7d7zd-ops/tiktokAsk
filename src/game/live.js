@@ -9,17 +9,19 @@ import { Rng } from '../core/rng.js';
  *   以上事件都可以带 avatar（头像网址，TikTok 的 profilePictureUrl）；不带就用模拟头像
  * 接真实接口时：新建一个同样 emit 这两个事件的类，在 main.js 里替换 MockLive 即可。
  */
+export const cleanName = s => [...String(s ?? '').replace(/[\p{Cc}\p{Cs}\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, 24).join('') || 'Player';
 export class LiveSource {
   constructor() { this.h = {}; }
   on(e, f) { (this.h[e] ||= []).push(f); return this; }
-  emit(e, d) { for (const f of this.h[e] || []) f(d); }
+  /** 外来数据统一在这里清洗：没有 uniqueId 的丢掉，昵称去掉控制符和会打乱排版的方向符并限长 */
+  emit(e, d) { if (d && 'uniqueId' in d || ['chat', 'gift', 'like', 'member'].includes(e)) { if (d?.uniqueId == null || d.uniqueId === '') return; d = { ...d, uniqueId: String(d.uniqueId), nickname: cleanName(d.nickname) }; if ('comment' in d) d.comment = String(d.comment ?? '').slice(0, 200); } for (const f of this.h[e] || []) f(d); }
 }
 /** 弹幕 → 台号(0..3) 或 -1。只认单个字母 A/B/C/D，大小写都行（首尾空格忽略） */
 export function parseChoice(txt) {
   const s = String(txt ?? '').trim(); return /^[A-Da-d]$/.test(s) ? s.toUpperCase().charCodeAt(0) - 65 : -1;
 }
-const NAMES = 'Mika_07,luna.moon,小鱼干,Tomás,ayşe♡,NoobKing,Priya✨,ジュン,민지쓰,Omar.K,chloe_x,BigBen,阿柴不柴,Sofía,Кот Борис,pixelpapa,Yuki,Diego99,Nana🍌,Kwame,lil.toast,Hana하나,Marek,Zoë,熊猫快跑,Ravi,ElenaP,sk8rboi,Ngọc,Jules,mochi_mo,Big Tony,Aïcha,Leo🦁,可乐加冰,Fatima,Oskar,Bruna,タコ焼き,Ivy,Sam_the_ham,Lucía,Viktor,peach.y,Dante,小猪佩奇迷,Amara,Finn,Kaia,Jin,wafflz,Nico,Dilan,Rosa,TurboSnail,Emre,Lina,ghostpepper,Mateo,Suki,Bao,Olga,cactusjack_,Theo,Yara,Kim진,Pablo,sunnyside,Ines,Duc,Marta,koala.kev,Anders,Noor,ミカン,Gus,Elif,Paolo,DJ Bun,Tara'.split(',');
-const TALK = { show: ['👀', 'wait what', '看仔细了', 'lol', 'ez', '???', 'that one is sus', 'ㅋㅋㅋ', '哈哈哈', 'ojo 👁️', 'なにこれw', 'omg'], choose: ['trust me', '跟我走!', 'nooo', 'vamos', '别信他', '100% sure', '大丈夫?', 'uhh'], dead: ['NOOOO', '💀💀', '我瞎了', 'jajaja', 'RIP me', '草', '억울해', 'I KNEW IT', 'rigged 😭', 'mds'], win: ['EZ 😎', 'LETS GOO', '眼神好!', 'gg', 'やった', '👑👑👑'] };
+const NAMES = 'Mika_07,luna.moon,小鱼干,Tomás,ayşe♡,NoobKing,Priya✨,ジュン,민지쓰,Omar.K,chloe_x,BigBen,阿柴不柴,Sofía,Кот Борис,pixelpapa,Yuki,Diego99,Nana🍌,Kwame,lil.toast,Hana하나,Marek,Zoë,熊猫快跑,Ravi,ElenaP,sk8rboi,Ngọc,Jules,mochi_mo,Big Tony,Aïcha,Leo🦁,可乐加冰,Fatima,Oskar,Bruna,タコ焼き,Ivy,Sam_the_ham,Lucía,Viktor,peach.y,Dante,爱吃西瓜,Amara,Finn,Kaia,Jin,wafflz,Nico,Dilan,Rosa,TurboSnail,Emre,Lina,ghostpepper,Mateo,Suki,Bao,Olga,cactusjack_,Theo,Yara,Kim진,Pablo,sunnyside,Ines,Duc,Marta,koala.kev,Anders,Noor,ミカン,Gus,Elif,Paolo,DJ Bun,Tara'.split(',');
+const TALK = { show: ['👀', 'wait what', '看仔细了', 'lol', 'ez', '???', 'that one is sus', 'ㅋㅋㅋ', '哈哈哈', 'ojo 👁️', 'なにこれw', 'omg'], choose: ['trust me', '跟我走!', 'nooo', 'vamos', '别信他', '100% sure', '大丈夫?', 'uhh'], dead: ['NOOOO', '😭😭', '看漏了', 'jajaja', 'so close', '억울해', 'I KNEW IT', 'next time', '再来'], win: ['EZ 😎', 'LETS GOO', '眼神好!', 'gg', 'やった', '👑👑👑'] };
 
 export class MockLive extends LiveSource {
   constructor(seed) { super(); this.r = new Rng(seed ^ 0x5bd1e995); this.v = []; this.target = 0; this.q = []; this.t = 0; this.n = 0; this.gifting = true; this.lag = 0; this.nextGift = 9; this.nextLike = 2; }
