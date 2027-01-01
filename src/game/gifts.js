@@ -9,13 +9,13 @@ import { clamp, lerp, seg, arc, inQ, outQ, outC, outBack, outBounce, step, TAU }
 
 /** 五种礼物，一个礼物只做一件事。fx 是礼物栏里的效果小图；big 会排队，在两关之间插播，不打断答题 */
 export const GIFTS = {
-  wand: { name: '仙女棒', cost: 1, icon: 'gwand', color: 'pink', fx: 'fxgrow', zh: '变大', en: 'BIGGER', tip: '我变大一点，10 根变巨人' },
+  wand: { name: '仙女棒', cost: 1, icon: 'gwand', color: 'pink', fx: 'fxlead', zh: '当队长', en: 'BE LEADER', tip: '我的头像大旗插上我选的平台，这题谁送得多旗归谁' },
   mirror: { name: '魔法镜', cost: 19, icon: 'gmirror', color: 'purple', fx: 'fxcut', zh: '去错项', en: 'CUT WRONG', tip: '去掉一个错误答案' },
   battery: { name: '能量电池', cost: 99, icon: 'gbattery', color: 'cyan', fx: 'fxlife', zh: '加条命', en: '+1 LIFE', tip: '我多一条命，答错也不断连对，可累积' },
   heart: { name: '爱的爆炸', cost: 199, icon: 'gheart', color: 'pink', fx: 'fxback', zh: '全复活\n命+3', en: 'REVIVE ALL', tip: '我多三条命，全场幽灵复活' },
   airdrop: { name: '神秘空投', cost: 520, icon: 'gcrate', color: 'orange', fx: 'fxgold', zh: '必答对\n下5题', en: 'AUTO RIGHT', big: true, tip: '我变黄金巨人，自动答对 5 题，全场蹦迪' },
 };
-/** 仙女棒：送满这么多根就是巨人 */
+/** 仙女棒：一题里每送满这么多根放一次烟花 */
 const FULL = 10;
 const BY_NAME = Object.fromEntries(Object.entries(GIFTS).map(([k, g]) => [g.name, k]));
 export const resolveGift = e => (GIFTS[e.gift] ? e.gift : BY_NAME[e.giftName] || null);
@@ -28,7 +28,7 @@ export class Gifts {
     const id = resolveGift(e); if (!id) return; const { players, dir, hud, audio } = this.G, n = clamp(e.repeatCount | 0 || 1, 1, 999);
     const p = players.map.get(e.uniqueId) || players.join(e.uniqueId, e.nickname, e.you); p.tagT = players.t + 5;
     const key = p.id + id, c = this.combo.get(key), k = c && players.t - c.t < 6 ? c.n + n : n; this.combo.set(key, { n: k, t: players.t });
-    hud.gift(p.name, id, k); if (id === 'wand') this.G.cutin?.head(p, (((p.wands || 0) / FULL) | 0) < ((((p.wands || 0) + n) / FULL) | 0)); else this.G.cutin?.push(p.id, p.name, id, k, n); audio.play('gift', { wand: 0, mirror: 2, battery: 3 }[id] ?? 4);
+    hud.gift(p.name, id, k); if (id === 'wand') this.G.cutin?.head(p, n >= FULL); else this.G.cutin?.push(p.id, p.name, id, k, n); audio.play('gift', { wand: 0, mirror: 2, battery: 3 }[id] ?? 4);
     if (GIFTS[id].big) { for (let i = 0; i < n; i++) this.queue.push({ id, uid: p.id, name: p.name, skin: p.skin, color: p.color }); }
     else if (id === 'wand') this.wand(p, k, n);
     else for (let i = 0; i < n; i++) this.wait.push({ id, uid: p.id });
@@ -53,14 +53,10 @@ export class Gifts {
   icon(id, s, mat = MAT.holo) { const g = GIFTS[id], m = mesh(`item:${g.icon}:${g.color}`, s, { fit: 'max', mat }); m.rotation.x = -0.35; return m; }
   boltAt(x, z, c = [0x8ff4ff, 0xffffff]) { const { sparks } = this.G; let X = x, Z = z; for (let y = 0; y < 26; y++) { X = x + (X - x) * 0.7 + fx.f(-0.6, 0.6); sparks.emit(X, y * 0.62 + 0.2, Z, c[y % 2], { s: 0.42, life: 0.34, g: 0, spin: 2 }); } sparks.burst(x, 0.6, z, c, 16, { speed: 9, s: 0.24 }); }
   // ———————— 1 钻 仙女棒 ————————
-  /** 每根大一点；满 10 根像素跳变成巨人 + 全场烟花，之后每 10 根再放一次 */
+  /** 抢队长旗；每满 10 根放一次全场烟花 */
   wand(p, k, n) {
-    const { players, sparks, audio } = this.G; p.sparkle = Math.max(p.sparkle || 0, players.t) + 5; p.bump = 1; audio.play('wand', k); const w0 = p.wands || 0; p.wands = w0 + n; if (((w0 / FULL) | 0) < ((p.wands / FULL) | 0)) { this.fireworks(); if (w0 < FULL) this.giant(p); } const cols = [0xffe28a, 0xffffff, TINT[p.color][2], 0xff8fbc];
+    const { dir, players, sparks, audio } = this.G, w = dir.flags.give(p.id, n, ['rule', 'show', 'choose', 'replay'].includes(dir.phase)), cols = [0xffe28a, 0xffffff, TINT[p.color][2], 0xff8fbc]; p.sparkle = Math.max(p.sparkle || 0, players.t) + 5; p.bump = 1; p.flags = dir.flags.stock(p.id); audio.play('wand', k); if ((((w - n) / FULL) | 0) < ((w / FULL) | 0)) this.fireworks();
     this.anim(1.1, (t, dt) => { const o = this.at(p), a = t * 9; if (Math.random() < dt * 40) sparks.emit(o.x + Math.cos(a) * 1.1, o.y + 1.6 + Math.sin(t * 6) * 0.6, o.z + Math.sin(a) * 0.8 + 0.4, fx.pick(cols), { s: 0.17, life: 0.6, g: -5, v: [fx.f(-2, 2), fx.f(0, 3), fx.f(-2, 2)] }); });
-  }
-  giant(p) {
-    const { players, audio, view } = this.G, from = p.size || 1; players.toFront(p); audio.play('grow');
-    this.anim(0.8, t => { p.grow = Math.floor(t * 13) % 2; p.size = lerp(from, players.sizeOf(p), p.grow ? 1 : 0.25); }, [], () => { p.grow = null; view.shake = Math.max(view.shake, 0.4); audio.play('stomp'); this.ring(p.pos.x, p.pos.z, 0xff8fbc); players.quake(p, 4.5); });
   }
   fireworks() {
     const { sparks, audio, players } = this.G; players.list.forEach(p => (p.bump = 1));

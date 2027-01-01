@@ -71,7 +71,7 @@ const I = {
   gbattery: `....sss....|..ddddddd..|..ds111sd..|..d11y11d..|..d1yy11d..|..dyyyy1d..|..d1yyyyd..|..d11yy1d..|..d11y11d..|..d11111d..|..ddddddd..`,
   gheart: `.y...y...y.|..111.111..|y1331111112|.1311w11112|113www11112|11wwwww1112|.11www1112y|..11w1112..|y..11112...|....112..y.|..y..2.....`,
   gmic: `.......kkk.|......kslsk|.....kslslk|.....kslsk.|.....1kkk..|....131....|...131.....|..131......|.131.......|131........|11.........`,
-  fxgrow: `..................|..................|...........eeeee..|...........ekeke..|...........eeeee..|...........eeeee..|.....w....ppppppp.|eee..ww...ppppppp.|kek..www..epppppe.|eee..ww....ppppp..|ppp..w.....pp.pp..|p.p........kk.kk..`,
+  fxlead: `......kyyyyyyyyyyy|......kyyyyryyyy..|......kyyyrrryy...|......kyyyyryyyy..|......kyyyyyyyyyyy|.eeeeek...........|.ekekek...........|.eeeeek...........|.pppppk...........|.ppppp............|..p.p.............|..k.k.............`,
   fxcut: `ooooo..bbbbb..|ooooo..bbbbb..|ooooo..bbbbb..|ooooo..bbbbb..|ooooo..bbbbb..|..............|......rr...rr.|yyyyy.rrrdrrr.|yyyyy..rrrrr..|yyyyy..drrrd..|yyyyy..rrrrr..|yyyyy.rrrdrrr.|......rr...rr.`,
   fxlife: `..yyy............|.y...y...........|..yyy............|.................|.eeeee........w..|.ekeke....w..ww..|.eeeee...www..w..|.eeeee....w...w..|bbbbbbb......www.|bbbbbbb..........|ebbbbbe..........|.bb.bb...........|.kk.kk...........`,
   fxback: `rr.rr.......www..|rprrr...w.....w..|rrrrr..www..www..|.rrr....w.....w..|..r.........www..|.................|.................|..lll...w...eee..|.lllll..ww..kek..|.lklkl..www.eee..|.lllll..ww..bbb..|.l.l.l..w...b.b..|.................`,
@@ -80,7 +80,7 @@ const I = {
   beaker: `llllllll...|.l.....l...|.lk....l...|.l.....l...|.lkk...l...|.l11111l...|.lk1111l...|.l11111l...|.lkk111l...|.l11111l...|.lllllll...`,
   one: `....yyy....|...yyyy....|..yyyyy....|....yyy....|....yyy....|....yyy....|....yyy....|....yyy....|..yyyyyyy..|..ooooooo..`,
 };
-const FIXED = new Set(['sword', 'bone', 'fishbone', 'hammer', 'axe', 'drumstick', 'candle', 'bomb', 'cross', 'check', 'fist', 'swap', 'ball', 'scale', 'down', 'eye', 'chest', 'one', 'beaker', 'bombc', 'gwand', 'gmirror', 'gbattery', 'gheart', 'gmic', 'gcrate', 'fxgrow', 'fxcut', 'fxlife', 'fxback', 'fxgold']);
+const FIXED = new Set(['sword', 'bone', 'fishbone', 'hammer', 'axe', 'drumstick', 'candle', 'bomb', 'cross', 'check', 'fist', 'swap', 'ball', 'scale', 'down', 'eye', 'chest', 'one', 'beaker', 'bombc', 'gwand', 'gmirror', 'gbattery', 'gheart', 'gmic', 'gcrate', 'fxlead', 'fxcut', 'fxlife', 'fxback', 'fxgold']);
 export const TINTABLE = Object.keys(I).filter(k => !FIXED.has(k));
 export const FRUITS = ['apple', 'pear', 'strawberry', 'melon', 'carrot', 'mushroom', 'grape', 'cake', 'donut'];
 export const HELD = ['sword', 'bone', 'fishbone', 'hammer', 'axe', 'drumstick', 'candle', 'mug', 'potion', 'book', 'key', 'flag', 'umbrella', 'flower', 'shield', 'duck', 'balloon', 'lollipop', 'bell', 'fish', 'carrot', 'icecream', 'moon', 'cactus'];

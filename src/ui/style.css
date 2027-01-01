@@ -26,6 +26,12 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1
 [data-phase=intro] .mid,[data-phase=podium] .mid{visibility:hidden}
 .cnt{left:0;top:0;min-width:calc(var(--u)*64);text-align:center;background:var(--c);color:#2a2140;border:calc(var(--u)*5) solid #fff;font-size:calc(var(--u)*40);font-weight:700;line-height:1.15;padding:0 calc(var(--u)*10);opacity:0}
 .cnt.on{opacity:1}
+.flag{left:0;top:0;width:calc(var(--u)*156);display:flex;flex-direction:column;align-items:center;text-align:center}.flag[hidden]{display:none}
+.fh{position:relative;width:calc(var(--u)*88);height:calc(var(--u)*88);border:calc(var(--u)*6) solid #ffc53d;outline:calc(var(--u)*4) solid #2a2140;background:#2a2140}.fh .ph{width:100%;height:100%;display:block}
+.fgx{position:absolute;right:calc(var(--u)*-26);top:calc(var(--u)*-16);font:400 calc(var(--u)*20)/1 var(--dg);color:#2a2140;background:#ffc53d;padding:calc(var(--u)*6) calc(var(--u)*5) calc(var(--u)*3);border:calc(var(--u)*3) solid #2a2140}
+.flag i{font-style:normal;font-weight:700;font-size:calc(var(--u)*25);line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#2a2140;color:#fff;padding:calc(var(--u)*2) calc(var(--u)*8);margin-top:calc(var(--u)*4)}
+.fb{margin:0;font-family:system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;background:var(--c);color:#140c22;border:calc(var(--u)*4) solid #fff;font-weight:800;font-size:calc(var(--u)*29);line-height:1.1;padding:calc(var(--u)*3) calc(var(--u)*8);white-space:nowrap}.fb .en{font-size:calc(var(--u)*18)}[data-lang=en] .fb .en{font-size:calc(var(--u)*25)}
+.flag.in>*{animation:flagin .4s steps(6) both}.flag.fall>*{animation:flagfall .6s steps(8) both}@keyframes flagin{0%{transform:translateY(calc(var(--u)*-120)) scale(1.5);opacity:0}70%{transform:translateY(calc(var(--u)*12));opacity:1}}@keyframes flagfall{100%{transform:translateY(calc(var(--u)*200)) rotate(50deg);opacity:0}}
 .big{left:0;right:0;top:56%;text-align:center;font-weight:700;font-size:calc(var(--u)*300);line-height:1;opacity:0;-webkit-text-stroke:calc(var(--u)*30) #2a2140;paint-order:stroke fill}
 .big.gold{font-size:calc(var(--u)*170);color:#ffc53d;top:60%}
 .big.go{animation:big .8s steps(12) both}.big.gold.go{animation-duration:2.6s}

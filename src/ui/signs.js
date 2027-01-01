@@ -12,7 +12,7 @@ const over = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x
 export function choose(list, t) {
   const late = list.map(p => p.callT || 0).filter(x => x > t).sort((a, b) => b - a)[CALLS - 1] || 0, n = list.length, turn = Math.floor(t / TURN), out = [];
   list.forEach((p, i) => {
-    if (p.state === 'dead') return; const call = ((p.callT || 0) > t && p.callT >= late) || (p.tagT || 0) > t, top = p.rank > 0 && p.rank <= 3, vip = call || top || p.you; if (n > MANY && !vip && !(p.shield > 0 || p.wands > 0 || p.pass > 0 || p.hot)) return;
+    if (p.state === 'dead') return; const call = ((p.callT || 0) > t && p.callT >= late) || (p.tagT || 0) > t, top = p.rank > 0 && p.rank <= 3, vip = call || top || p.you; if (n > MANY && !vip && !(p.shield > 0 || p.lead || p.flags > 0 || p.pass > 0 || p.hot)) return;
     out.push({ p, call, vip, name: vip || n <= FEW, s: (p.you ? 4000 : 0) + (top ? 3000 - p.rank : 0) + (call ? 2000 + (p.callT || 0) - t : 0) + (p.state === 'ghost' ? 0 : 100) + (i * 37 + turn * 41) % 97 });
   });
   out.sort((a, b) => b.s - a.s); if (n > FEW) { let c = 0; for (const o of out) if (o.call && !o.p.you && ++c > CALLS) { o.call = false; o.name = o.vip = o.p.rank > 0 && o.p.rank <= 3; } } const last = out.filter(o => o.call && o.p.callT > t).sort((a, b) => b.p.callT - a.p.callT)[0]; if (last) { last.sure = true; out.splice(out.indexOf(last), 1); out.unshift(last); } let k = 0; for (const o of out) if (o.name && n > FEW && ++k > NAMES) o.name = false; return n > MANY ? out.slice(0, CAP) : out;
@@ -25,7 +25,7 @@ export class Signs {
     const g = this.g, u = cw / 1080, dt = clamp(t - this.t, 0, 1), n = list.length, base = n <= FEW ? 60 : n <= MANY ? 46 : 42, o = [0, 0], spots = [], bars = [], safe = keep.map(k => ({ x: k[0] * cw, y: (k[1] - TOP) * H * d, w: k[2] * cw, h: k[3] * H * d })), draw = [], live = new Set(); this.t = t; this.on = true; g.clearRect(0, 0, cw, ch); g.textBaseline = 'middle';
     for (const it of choose(list, t)) {
       const { p, call, vip, sure } = it, ghost = p.state === 'ghost', s = Math.round(base * (call ? 1.25 : p.crown ? 1.15 : 1) * (ghost && !vip ? 0.8 : 1) * u); head(p, o); const x = clamp(o[0] * cw, s * 0.6, cw - s * 0.6), y = (o[1] - TOP) * H * d, fs = Math.round((p.you ? 27 : 23) * u), bh = Math.round(fs * 1.35);
-      let txt = '', bw = 0; if (it.name) { txt = (p.rank > 0 && p.rank <= 10 ? '#' + p.rank + ' ' : '') + (p.shield > 0 ? '♥' + p.shield + ' ' : '') + (p.pass > 0 ? '✓' + p.pass + ' ' : '') + (ghost && p.gs > 0 ? p.gs + '/2 ' : '') + p.name; g.font = this.font(fs); bw = this.width(p, txt, fs) + fs * 0.7; }
+      let txt = '', bw = 0; if (it.name) { txt = (p.rank > 0 && p.rank <= 10 ? '#' + p.rank + ' ' : '') + (p.shield > 0 ? '♥' + p.shield + ' ' : '') + (p.pass > 0 ? '✓' + p.pass + ' ' : '') + (p.flags > 0 ? '⚑' + p.flags + ' ' : '') + (ghost && p.gs > 0 ? p.gs + '/2 ' : '') + p.name; g.font = this.font(fs); bw = this.width(p, txt, fs) + fs * 0.7; }
       // 名字撞了就往上挪一两格，还撞就只留头像
       let up = 0, bar = null; if (txt) for (let k = 0; k < 3; k++) { const b = { x: clamp(x - bw / 2, 0, cw - bw), y: y - bh - k * bh * 1.1, w: bw, h: bh }; if (!bars.some(q => over(q, b) > 0)) { bar = b; up = k * bh * 1.1; break; } }
       const box = { x: x - s / 2, y: Math.max(ch * 0.055, y - up - (bar ? bh : 0) - s), w: s, h: s }; if (bar) bar.y = box.y + s;

@@ -35,6 +35,8 @@ export class MockLive extends LiveSource {
     if (p === 'sealed') { // 魔法镜封台：原本选它的人改选
       const redo = new Set(d.evicted); this.q = this.q.filter(m => { const x = parseChoice(m.comment) === d.i; if (x) redo.add(m.uniqueId); return !x; });
       for (const v of this.v) if (redo.has(v.uniqueId)) { let c = this.pick(v); for (let k = 0; k < 20 && d.all.includes(c); k++) c = this.pick(v); if (!d.all.includes(c)) this.say(v, 'ABCD'[c], r.f(0.2, Math.max(0.5, d.left - 1.4))); } return; }
+    if (p === 'flag') { // 有人插旗：还没发出去的弹幕里，一部分人跟着队长选
+      for (const m of this.q) if (m.at > this.t + this.lag && m.v.uniqueId !== d.uid && parseChoice(m.comment) >= 0 && r.chance(0.3)) m.comment = 'ABCD'[d.i]; return; }
     if (p !== 'choose') return; this.chatter('choose', 4, 7);
     const { quiz, round, dur } = d, base = [0, 0.7, 0.62, 0.56, 0.52][round], cold = [0, 1, 2, 3].filter(i => i !== quiz.correct && i !== quiz.trap);
     // 每题“难度手感”抖动：偶尔几乎全军覆没，制造独狼时刻

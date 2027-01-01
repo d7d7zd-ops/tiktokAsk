@@ -183,13 +183,13 @@ export class Cutin {
   constructor(G, root) {
     this.G = G; this.cv = document.createElement('canvas'); this.cv.className = 'cutin'; this.cv.hidden = true; root.insertBefore(this.cv, root.querySelector('.big')); this.out = this.cv.getContext('2d'); this.src = document.createElement('canvas'); this.src.width = PW * SS; this.src.height = PH * SS; this.c = this.src.getContext('2d', { willReadFrequently: true }); this.low = document.createElement('canvas'); this.low.width = PW; this.low.height = PH; this.lc = this.low.getContext('2d'); this.im = this.lc.createImageData(PW, PH); this.px32 = new Uint32Array(this.im.data.buffer); this.b = new Uint8Array(PW * PH); this.pen = new Pen(this.c); this.q = []; this.cur = null; this.t = 0; this.no = 0; this.root = root; this.heads = []; this.hn = 0;
   }
-  /** 仙女棒只在玩家头顶演，不占全屏、不排队。连送时上一条快演完才重播；big 为满 10 根，放大一号 */
+  /** 仙女棒只在玩家头顶演，不占全屏、不排队。连送时上一条快演完才重播；big 为一次送 10 根以上，放大一号 */
   head(p, big) {
     const o = this.heads.find(h => h.p === p); if (o) { o.big ||= big; if (o.t > MHIT + 0.25) o.t = 0; return; } if (this.heads.length >= 24) this.heads.shift().e.remove();
     const e = document.createElement('canvas'); e.width = e.height = MINI; e.className = 'mini'; this.root.insertBefore(e, this.cv); this.heads.push({ p, big, e, t: 0, no: this.hn++, f: -1 });
   }
   drawHeads() {
-    const V = this.G.view, u = V.w / W, at = [0, 0]; for (const h of this.heads) { const s = (h.big ? 8 : 5) * u * MINI, f = Math.floor(h.t * FPS); if (f !== h.f) { h.f = f; const g = h.e.getContext('2d'); g.clearRect(0, 0, MINI, MINI); g.drawImage(miniFrame(h.no, f), 0, 0); } this.G.hud.headAt(h.p, at); h.e.style.width = h.e.style.height = s.toFixed(1) + 'px'; h.e.style.transform = `translate(${Math.min(V.w - s, Math.max(0, at[0] * V.w - s / 2)).toFixed(1)}px,${Math.max(V.h * 0.488, at[1] * V.h - s - 12 * u).toFixed(1)}px)`; }
+    const V = this.G.view, u = V.w / W, at = [0, 0], keep = this.heads.length ? this.G.hud.keep(this.G.dir) : []; /* 不挡答案牌 */ for (const h of this.heads) { const s = (h.big ? 8 : 5) * u * MINI, f = Math.floor(h.t * FPS); if (f !== h.f) { h.f = f; const g = h.e.getContext('2d'); g.clearRect(0, 0, MINI, MINI); g.drawImage(miniFrame(h.no, f), 0, 0); } this.G.hud.headAt(h.p, at); h.e.style.width = h.e.style.height = s.toFixed(1) + 'px'; const x = Math.min(V.w - s, Math.max(0, at[0] * V.w - s / 2)); let y = Math.max(V.h * 0.488, at[1] * V.h - s - 12 * u); for (const [kx, ky, kw, kh] of keep) if (x < (kx + kw) * V.w && x + s > kx * V.w && y < (ky + kh) * V.h && y + s > ky * V.h) y = (ky + kh) * V.h; h.e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }
   }
   /** 今日第一易主：插到最前面播 */
   crown(e, old) { this.q.push({ key: 'king' + e.id, id: 'king', name: e.name, n: 1, gain: 1, at: this.t, rank: RANK.indexOf('king'), e, old }); }

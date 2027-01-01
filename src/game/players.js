@@ -43,7 +43,7 @@ export class Players {
       for (const p of m.values()) { if (p.sl === i || p.fx || p.box) continue; const s = this.slot(p); if (p.path.length) p.path[p.path.length - 1] = s; else p.path = [s]; } }
   }
   /** 拥挤时普通小人缩小；自己、送过礼的人、戴皇冠的保持原大小 */
-  crowdScale(p) { if (p.you || p.crown || p.solo || p.shield > 0 || p.wands > 0 || p.goldLeft > 0 || p.sk === undefined) return 1; const f = p.state === 'ghost' ? Math.sqrt(36 / Math.max(36, this.occ[p.sk].size)) : DENSE[this.lv[p.sk]]; return Math.min(1, Math.max(0.46, f * 1.25)); }
+  crowdScale(p) { if (p.you || p.crown || p.solo || p.shield > 0 || p.lead || p.goldLeft > 0 || p.sk === undefined) return 1; const f = p.state === 'ghost' ? Math.sqrt(36 / Math.max(36, this.occ[p.sk].size)) : DENSE[this.lv[p.sk]]; return Math.min(1, Math.max(0.46, f * 1.25)); }
   leave(uid) { const q = this.map.get(uid); if (q) this.bank.set(uid, { skin: q.skin, color: q.color, wins: q.wins, shield: q.shield || 0, died: q.state === 'alive' ? -1 : this.game, pass: q.pass || 0, goldLeft: q.goldLeft || 0 }); this.drop(uid); }
   drop(uid) { const p = this.map.get(uid); if (!p) return; this.free(p); this.map.delete(uid); this.list.splice(this.list.indexOf(p), 1); }
   key(p, at) { return p.state === 'ghost' ? (at < 0 ? 'gc' : 'g' + at) : at < 0 ? 'c' : at; }
@@ -67,8 +67,8 @@ export class Players {
       const bz = a => platPos(a).z * 0.95 + ((p.si % 5) - 2) * 0.42, sx = a => (a % 2 ? 1 : -1); if (from >= 0) p.path.push([sx(from) * 6.6, bz(from)], [sx(from) * 3.0, bz(from)]); if (i >= 0) p.path.push([sx(i) * 3.0, bz(i)], [sx(i) * 6.6, bz(i)]);
     } p.path.push(s);
   }
-  /** 当前应有体型：王冠 + 仙女棒累计，黄金巨人保底 */
-  sizeOf(p) { return (p.starT > this.t ? 1 : this.crowdScale(p)) * (p.callT > this.t ? 1.2 : 1) * Math.max(p.starT > this.t ? 2.5 : 0, p.solo ? 2 : [1, 1.4, 1.3, 1.2][p.crown || 0] + 0.11 * Math.min(10, p.wands || 0), p.goldLeft > 0 ? 2.7 : 1); }
+  /** 当前应有体型：王冠、队长略大，黄金巨人保底 */
+  sizeOf(p) { return (p.starT > this.t ? 1 : this.crowdScale(p)) * (p.callT > this.t ? 1.2 : 1) * Math.max(p.starT > this.t ? 2.5 : 0, p.solo ? 2 : [1, 1.4, 1.3, 1.2][p.crown || 0] * (p.lead ? 1.25 : 1), p.goldLeft > 0 ? 2.7 : 1); }
   /** 收到强化礼物时走到安全岛最前排，别埋在人堆里 */
   toFront(p) { if (p.state === 'alive' && p.at < 0 && !p.box) { p.path = [[this.r.f(-1.6, 1.6), 8.6]]; } }
   /** 巨人落地：把旁边的人震得跳起来 */
@@ -89,7 +89,7 @@ export class Players {
     let n = 0, slap = 0; for (const p of this.list) { if (p.state !== 'alive' || p.at !== i) continue;
       if (p.pass > 0) { this.lift(p, delay); continue; }
       if (p.shield > 0) { p.shield--; p.savedQ = this.total; const x = p.pos.x, z = p.pos.z; this.seat(p, this.safe); const s = this.slot(p); p.choice = this.safe; p.path = []; p.fx = { k: 'warp', t: -delay, x, z, s }; continue; }
-      n++; this.free(p); p.sk = undefined; p.state = 'dead'; p.path = []; p.gs = 0; p.streak = 0; const c = platPos(i); p.fx = { k: gim, t: -delay - (gim === 'collapse' ? Math.hypot(p.pos.x - c.x, p.pos.z - c.z) * 0.045 : 0), plat: i, x0: p.pos.x, z0: p.pos.z, r: this.r.f(-1, 1), r2: this.r.f(-1, 1), slap: gim === 'spring' && (p.you || p.crown || slap < 7) ? slap++ : -1 }; p.solo = false; p.wands = 0; if (p.crown) { p.crown = false; this.debris.burst(p.pos.x, 2.5, p.pos.z, 0xffc933, 26, { speed: 7, s: 0.24, floor: 0, life: 2 }); } }
+      n++; this.free(p); p.sk = undefined; p.state = 'dead'; p.path = []; p.gs = 0; p.streak = 0; const c = platPos(i); p.fx = { k: gim, t: -delay - (gim === 'collapse' ? Math.hypot(p.pos.x - c.x, p.pos.z - c.z) * 0.045 : 0), plat: i, x0: p.pos.x, z0: p.pos.z, r: this.r.f(-1, 1), r2: this.r.f(-1, 1), slap: gim === 'spring' && (p.you || p.crown || slap < 7) ? slap++ : -1 }; p.solo = p.lead = false; if (p.crown) { p.crown = false; this.debris.burst(p.pos.x, 2.5, p.pos.z, 0xffc933, 26, { speed: 7, s: 0.24, floor: 0, life: 2 }); } }
     return n;
   }
   update(t, dt, boxMode) {
@@ -108,7 +108,7 @@ export class Players {
       if (p.bump > 0) e.y += Math.abs(Math.sin(p.bump * Math.PI)) * 1.3 * Math.min(1, p.bump + 0.3); if (p.loveT > t && Math.random() < dt * 2) this.sparks.emit(e.x, 2.2 * B, e.z, 0xff6fae, { s: 0.24, life: 0.8, g: 2, v: [0, 1.5, 0] });
       if (p.spawn < 0.55) e.y += 11 * (1 - outBounce(p.spawn / 0.55)); if (p.pop) { e.sy = (e.sy || 1) * (1 + p.pop * 0.25); }
       p.box = p.box ? Math.min(1, p.box + dt * 5) : 0; p.hy = e.y; if (p.callT > t) C.halo.push({ color: 'yellow', x: e.x, y: 0.06, z: e.z, ry: t * 2, s: 1.1 * Math.max(0.8, B) * Math.min(1, (p.callT - t) * 4) });
-      if (p.box) { const k = outBack(p.box); C.box.push({ ...e, s: e.s * k * 1.08 * (p.you || p.shield > 0 || p.wands > 0 ? 1 : this.boxK), rz: Math.sin(f * 6) * 0.08 }); } else C.add({ ...e, crown: p.crown }); this.badges(p, e, t);
+      if (p.box) { const k = outBack(p.box); C.box.push({ ...e, s: e.s * k * 1.08 * (p.you || p.shield > 0 || p.lead ? 1 : this.boxK), rz: Math.sin(f * 6) * 0.08 }); } else C.add({ ...e, crown: p.crown }); this.badges(p, e, t);
     } C.end();
   }
   /** 头顶标记：一条命一个天使光圈（最多叠 5 个，准确数字在名牌上），空投的自动答对是绿色对勾 */
