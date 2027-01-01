@@ -89,7 +89,7 @@ export class Crowd {
     for (const n of SKINS) this.b[n] = new Batch(scene, geoCached('sk' + n, () => SKIN[n]().geo({ s: S, anchor: [0, 0, 0], jitter: 0.03 })), mat, cap, dep);
     this.box = new Batch(scene, geoCached('carton', boxGeo), mat, all, dep);
     this.crown = [1, 2, 3].map(n => new Batch(scene, geoCached('crownW' + n, crownGeo(n)), mat, 8, dep));
-    const gm = makeVox({ crowd: true, transparent: true, opacity: 0.5, depthWrite: false, roughness: 0.3 });
+    const gm = makeVox({ crowd: true, transparent: true, opacity: 0.3, depthWrite: false, roughness: 0.3 });
     gm.userData.u.uAdd.value.setRGB(0.1, 0.22, 0.34);
     this.ghost = new Batch(scene, geoCached('ghostW', ghostGeo), gm, all, null, false);
     this.ghost.mesh.renderOrder = 5;

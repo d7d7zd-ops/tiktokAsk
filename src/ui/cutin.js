@@ -185,7 +185,7 @@ export class Cutin {
   }
   /** 仙女棒只在玩家头顶演，不占全屏、不排队。连送时上一条快演完才重播；big 为一次送 10 根以上，放大一号 */
   head(p, big) {
-    const o = this.heads.find(h => h.p === p); if (o) { o.big ||= big; if (o.t > MHIT + 0.25) o.t = 0; return; } if (this.heads.length >= 24) this.heads.shift().e.remove();
+    const o = this.heads.find(h => h.p === p); if (o) { o.big ||= big; if (o.t > MHIT + 0.25) o.t = 0; return; } if (this.heads.length >= 3) this.heads.shift().e.remove();
     const e = document.createElement('canvas'); e.width = e.height = MINI; e.className = 'mini'; this.root.insertBefore(e, this.cv); this.heads.push({ p, big, e, t: 0, no: this.hn++, f: -1 });
   }
   drawHeads() {

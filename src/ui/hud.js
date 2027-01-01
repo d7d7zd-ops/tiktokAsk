@@ -31,7 +31,7 @@ export class Hud {
     this.timer = el('timer', mid); this.num = el('num', this.timer); this.shut = el('shut', this.timer); el('zh', this.shut).textContent = '收答案中'; el('en', this.shut).textContent = 'LAST ANSWERS'; this.bar = el('bar', this.timer); this.cells = Array.from({ length: 12 }, () => el('cell', this.bar));
     this.pop = el('pop', mid); const a = el('stat', this.pop), g = el('stat ghosts', this.pop); img('heart', 'red', a); this.alive = el('', a, 'span'); img('ghost', 'cyan', g); this.ghosts = el('', g, 'span');
     this.signs = new Signs(root); this.cnt = LETTERS.map((_, i) => { const d = el('cnt', root); d.style.setProperty('--c', hex(TEAM[i])); return d; });
-    this.fg = LETTERS.map((l, i) => { const e = el('flag' + (i % 2 ? ' r' : ''), root), h = el('fh', e), n = el('', e, 'i'), b = el('fb', e, 'p'); e.style.setProperty('--c', hex(TEAM[i])); el('zh', b).textContent = '跟我选' + l; el('en', b).textContent = 'PICK ' + l; e.hidden = true; return { e, h, n, x: el('fgx', h, 'b'), b: el('', el('fgp', h)), r: el('fgr', e, 'p'), ru: 0, k: '' }; });
+    this.fg = LETTERS.map((l, i) => { const e = el('flag' + (i % 2 ? ' r' : ''), root), h = el('fh', e), n = el('', e, 'i'); e.style.setProperty('--c', hex(TEAM[i])); e.hidden = true; return { e, h, n, x: el('fgx', h, 'b'), b: el('', el('fgp', h)), k: '' }; });
     this.t3 = el('three', root); this.t3.hidden = true;
     this.big = el('big', root); this.toast = el('toast', root); this.feedEl = el('feed', root); this.pod = el('podium', root); this.title = el('title', root); this.title.innerHTML = '<b>VOXEL</b><b>WATCH!</b>'; this.clock = () => 0; this.qa = el('ask', root); this.qz = el('zh', this.qa, 'p'); this.qn = el('en', this.qa, 'p'); this.lb = el('likes', root); img('heart', 'red', this.lb); this.lf = el('fill', el('track', this.lb)); this.lt = el('lt', this.lf.parentNode); this.lt.innerHTML = '<span class="zh">点赞集满，再看一次题目</span> <span class="en">LIKE to replay</span>'; this.ls = el('ls', this.lb, 'b'); this.gb = el('gifts', root); this.menu = el('menu', root); this.cell = Object.fromEntries(Object.entries(GIFTS).map(([k, g]) => { const c = el('slot', this.menu); img(g.icon, g.color, c); img(g.fx, 'red', c).classList.add('fx'); el('zh' + (g.zh.includes('\n') ? ' two' : ''), c, 'b').textContent = g.zh; el('en', c, 'b').textContent = g.en; return [k, c]; })); this.head = el('headline', root); this.qe = el('gqueue', root); this.o = [0, 0]; this.gl = [];
   }
@@ -110,10 +110,11 @@ export class Hud {
     this.cnt.forEach((e, i) => { const p = platPos(i), v = ['choose', 'replay', 'judge'].includes(dir.phase) ? c[i] : 0, on = v > 0 && dir.arena.plats[i].alive && !(dir.boxMode && dir.phase !== 'judge'); e.classList.toggle('on', on); if (!on) return; set(e, '' + v); this.view.project(p.x + (i % 2 ? 1 : -1) * 5, 0, p.z + PLAT.d / 2 - 1, o); at(e, o[0], o[1]); });
     this.leads(dir, players, at); if (dir.phase === 'podium' || dir.phase === 'intro') this.signs.clear(); else this.signs.update(t, W, H, players.list, this.headAt.bind(this), [...this.keep(dir), ...this.fk]); this.three(dir);
   }
-  /** 每次送仙女棒必有的反馈：一颗星从礼物条飞到旗子（或自己头上），落地蹦出 +n；没抢到旗的人会看到还差几根 */
+  /** 每次送仙女棒必有的反馈：一颗星从礼物条飞到旗子（或自己头上），落地蹦出 +n；礼物条里写明还差几根夺旗 */
   star(p, n, dir) {
+    const row = this.gl.find(q => q.k === p.name + 'wand'); if (row) row.uid = p.id;
     const W = this.view.w, H = this.view.h, a = [0, 0], i = p.choice, f = ['choose', 'replay'].includes(dir.phase) && i >= 0 && dir.flags.hold[i] ? this.fg[i] : null;
-    if (f) { const c = platPos(i); this.view.project(c.x + (i % 2 ? -1 : 1) * (CARD.W / 2 + 1.75), CARD.y, c.z + CARD.z + 1.3, a); a[1] -= 0.02; const g = dir.flags.gap(p.id); if (g > 0) { f.r.textContent = ''; el('', f.r, 'b').textContent = p.name; el('zh', f.r).textContent = `再送${g}根夺旗`; el('en', f.r).textContent = `${g} MORE TO TAKE`; f.ru = this.clock() + 4; } else f.ru = 0; }
+    if (f) { const c = platPos(i); this.view.project(c.x + (i % 2 ? -1 : 1) * (CARD.W / 2 + 2), CARD.y, c.z + CARD.z + 0.2, a);}
     else if (p.state === 'dead') { a[0] = 0.12; a[1] = 0.9; } else this.headAt(p, a);
     const x = Math.min(0.94, Math.max(0.06, a[0])) * W, y = Math.min(0.92, Math.max(0.5, a[1])) * H, e = el('wf', this.root); img('gwand', 'pink', e); this.wf = (this.wf || []).filter(q => q.isConnected); this.wf.push(e); while (this.wf.length > 24) this.wf.shift().remove();
     const at = (u, v, s, r) => `translate(${u.toFixed(1)}px,${v.toFixed(1)}px) translate(-50%,-50%) scale(${s}) rotate(${r}deg)`, x0 = W * 0.1, y0 = H * 0.8; this.stars = (this.stars || 0) + 1;
@@ -123,10 +124,12 @@ export class Hud {
   }
   /** 队长旗：插在答案牌内侧，和答案牌一样不被人群挡住 */
   leads(dir, players, at) {
+    // 礼物条上的副标题：差几根夺旗 / 已是队长 / 等选答案
+    const F = dir.flags, en = this.lang === 'en'; for (const r of this.gl) if (r.uid) { const g = F.gap(r.uid), st = F.stock(r.uid), m = r.e.querySelector('em'), t = g > 0 ? (en ? g + ' MORE TO LEAD' : `再送${g}根夺旗`) : st ? (en ? 'PICK TO PLANT' : '选答案就插旗') : F.hold.includes(r.uid) ? (en ? 'CAPTAIN!' : '当上队长!') : GIFTS.wand.name; if (m.textContent !== t) { m.textContent = t; m.className = g > 0 ? 'need' : ''; } }
     this.fk = []; const on = ['choose', 'replay', 'judge', 'reveal'].includes(dir.phase), o = this.o; this.fg.forEach((f, i) => {
       const id = on ? dir.flags.hold[i] : null, p = id && players.map.get(id), pl = dir.arena.plats[i], up = !!p && pl.alive; f.e.classList.toggle('fall', !!p && !pl.alive); if (!p) { if (!f.e.hidden) { f.e.hidden = true; f.k = ''; } return; }
-      if (f.k !== id) { f.k = id; f.ph?.remove(); f.ph = photoEl(id); f.h.prepend(f.ph); f.n.textContent = p.name; f.e.hidden = false; f.e.classList.remove('in'); void f.e.offsetWidth; f.e.classList.add('in'); } const t = '×' + dir.flags.count(id); if (f.x.textContent !== t) { f.x.textContent = t; const c = dir.flags.count(id); f.e.dataset.t = tier(c); f.b.style.width = toNext(c) * 100 + '%'; } f.r.hidden = this.clock() > f.ru || dir.phase === 'judge' || dir.phase === 'reveal';
-      const c = platPos(i); this.view.project(c.x + (i % 2 ? -1 : 1) * (CARD.W / 2 + 1.75), CARD.y, c.z + CARD.z + 1.3, o); at(f.e, o[0], o[1]); if (up) this.fk.push([o[0] - 0.075, o[1] - 0.045, 0.15, 0.09]);
+      if (f.k !== id) { f.k = id; f.ph?.remove(); f.ph = photoEl(id); f.h.prepend(f.ph); f.n.textContent = p.name; f.e.hidden = false; f.e.classList.remove('in'); void f.e.offsetWidth; f.e.classList.add('in'); } const t = '×' + dir.flags.count(id); if (f.x.textContent !== t) { f.x.textContent = t; const c = dir.flags.count(id); f.e.dataset.t = tier(c); f.b.style.width = toNext(c) * 100 + '%'; }
+      const c = platPos(i); this.view.project(c.x + (i % 2 ? -1 : 1) * (CARD.W / 2 + 2), CARD.y, c.z + CARD.z + 0.35, o); at(f.e, o[0], o[1]); if (up) this.fk.push([o[0] - 0.06, o[1] - 0.035, 0.12, 0.07]);
     });
   }
   /** 答案牌在屏幕上的位置 [x, y, w, h]，头像不许挡 */
