@@ -25,7 +25,7 @@ export class Hud {
   constructor(root, view) {
     this.root = root; this.view = view; const mid = el('mid', root);
     this.pips = el('pips', mid); this.pip = Array.from({ length: ROUNDS }, (_, i) => { const d = el('pip', this.pips); if (i === ROUNDS - 1) d.classList.add('boss'); return d; });
-    this.timer = el('timer', mid); this.num = el('num', this.timer); this.bar = el('bar', this.timer); this.cells = Array.from({ length: 12 }, () => el('cell', this.bar));
+    this.timer = el('timer', mid); this.num = el('num', this.timer); this.shut = el('shut', this.timer); el('zh', this.shut).textContent = '收答案中'; el('en', this.shut).textContent = 'LAST ANSWERS'; this.bar = el('bar', this.timer); this.cells = Array.from({ length: 12 }, () => el('cell', this.bar));
     this.pop = el('pop', mid); const a = el('stat', this.pop), g = el('stat ghosts', this.pop); img('heart', 'red', a); this.alive = el('', a, 'span'); img('ghost', 'cyan', g); this.ghosts = el('', g, 'span');
     this.signs = new Signs(root); this.cnt = LETTERS.map((_, i) => { const d = el('cnt', root); d.style.setProperty('--c', hex(TEAM[i])); return d; });
     this.t3 = el('three', root); this.t3.hidden = true;
@@ -101,7 +101,7 @@ export class Hud {
     if (this.sp && t > this.spEnd) this.spot(null);
     this.gl = this.gl.filter(b => t < b.until || (b.e.remove(), false));
     const { alive, ghost, c } = players.counts(), set = (e, v) => { if (e.textContent !== v) e.textContent = v; }; set(this.alive, '' + alive); set(this.ghosts, '' + ghost);
-    const ch = dir.phase === 'choose', left = ch ? Math.max(0, dir.chooseDur - dir.pt) : 0; set(this.num, ch ? '' + Math.ceil(left) : ''); this.timer.classList.toggle('hot', ch && left <= 3); const n = Math.ceil(left / dir.chooseDur * 12); this.cells.forEach((e, i) => e.classList.toggle('on', i < n));
+    const cl = dir.closing, ch = dir.phase === 'choose' && !cl, left = ch ? Math.max(0, dir.chooseDur - dir.pt) : 0; set(this.num, ch ? '' + Math.ceil(left) : ''); this.timer.classList.toggle('hot', ch && left <= 3); this.timer.classList.toggle('closing', cl); const n = cl ? Math.ceil((dir.pt - dir.chooseDur) / dir.hang * 12) : Math.ceil(left / dir.chooseDur * 12); this.cells.forEach((e, i) => e.classList.toggle('on', i < n));
     const W = this.view.w, H = this.view.h, o = this.o, at = (e, x, y) => { e.style.transform = `translate(${(x * W).toFixed(1)}px,${(y * H).toFixed(1)}px) translate(-50%,-50%)`; };
     this.cnt.forEach((e, i) => { const p = platPos(i), v = ['choose', 'replay', 'judge'].includes(dir.phase) ? c[i] : 0, on = v > 0 && dir.arena.plats[i].alive && !(dir.boxMode && dir.phase !== 'judge'); e.classList.toggle('on', on); if (!on) return; set(e, '' + v); this.view.project(p.x + (i % 2 ? -1 : 1) * 4.6, 0, p.z + PLAT.d / 2 + 0.2, o); at(e, o[0], o[1]); });
     if (dir.phase === 'podium' || dir.phase === 'intro') this.signs.clear(); else this.signs.update(t, W, H, players.list, this.headAt.bind(this), this.keep(dir)); this.three(dir);

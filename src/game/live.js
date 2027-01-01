@@ -22,10 +22,11 @@ const NAMES = 'Mika_07,luna.moon,小鱼干,Tomás,ayşe♡,NoobKing,Priya✨,ジ
 const TALK = { show: ['👀', 'wait what', '看仔细了', 'lol', 'ez', '???', 'that one is sus', 'ㅋㅋㅋ', '哈哈哈', 'ojo 👁️', 'なにこれw', 'omg'], choose: ['trust me', '跟我走!', 'nooo', 'vamos', '别信他', '100% sure', '大丈夫?', 'uhh'], dead: ['NOOOO', '💀💀', '我瞎了', 'jajaja', 'RIP me', '草', '억울해', 'I KNEW IT', 'rigged 😭', 'mds'], win: ['EZ 😎', 'LETS GOO', '眼神好!', 'gg', 'やった', '👑👑👑'] };
 
 export class MockLive extends LiveSource {
-  constructor(seed) { super(); this.r = new Rng(seed ^ 0x5bd1e995); this.v = []; this.target = 0; this.q = []; this.t = 0; this.n = 0; this.gifting = true; this.nextGift = 9; this.nextLike = 2; }
+  constructor(seed) { super(); this.r = new Rng(seed ^ 0x5bd1e995); this.v = []; this.target = 0; this.q = []; this.t = 0; this.n = 0; this.gifting = true; this.lag = 0; this.nextGift = 9; this.nextLike = 2; }
   setViewers(n) { this.target = n; }
   add() { const i = this.n++, base = NAMES[i % NAMES.length]; const v = { uniqueId: 'mock_' + i, nickname: i < NAMES.length ? base : base + ((i / NAMES.length) | 0), skill: this.r.f(0.25, 0.95), slow: this.r.f(0, 1) }; this.v.push(v); return v; }
-  say(v, comment, at = 0) { this.q.push({ at: this.t + at, v, comment }); }
+  /** lag 秒后观众才看到画面，弹幕再花不到 1 秒传回来 */
+  say(v, comment, at = 0) { this.q.push({ at: this.t + at + (this.lag ? this.lag + this.r.f(0.3, 0.95) : 0), v, comment }); }
   chatter(kind, n, span) { for (let i = 0; i < n; i++) if (this.v.length) this.say(this.r.pick(this.v), this.r.pick(TALK[kind]), this.r.f(0, span)); }
   /** 导演在每次换拍时通知；模拟观众据此“看题”并发弹幕 */
   phase(p, d) {

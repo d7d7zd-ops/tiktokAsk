@@ -17,6 +17,8 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1
 .cell{flex:1;background:#463a6b}.cell.on{background:#5fe0a0}.hot .cell.on{background:#ff4d4f}
 .num{position:absolute;inset:0;display:grid;place-items:center;font-size:calc(var(--u)*62);font-weight:700;line-height:1;z-index:1;-webkit-text-stroke:calc(var(--u)*12) #2a2140;paint-order:stroke fill}
 .hot .num{animation:jolt .5s steps(4) infinite}
+.shut{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*2);line-height:1;font-weight:800;color:#fff;font-size:calc(var(--u)*30);z-index:1;-webkit-text-stroke:calc(var(--u)*8) #2a2140;paint-order:stroke fill}.shut .en{font-size:calc(var(--u)*17)}[data-lang=en] .shut .en{font-size:calc(var(--u)*30)}
+.closing .shut{display:flex}.closing .cell.on{background:#e59a1c}
 @keyframes jolt{50%{transform:scale(1.2)}}
 .pop{display:flex;justify-content:flex-end;gap:calc(var(--u)*12)}
 .stat{display:flex;align-items:center;gap:calc(var(--u)*8);background:#2a2140;border:calc(var(--u)*5) solid #fff;padding:calc(var(--u)*4) calc(var(--u)*12);font-size:calc(var(--u)*34);font-weight:700;line-height:1.1}
