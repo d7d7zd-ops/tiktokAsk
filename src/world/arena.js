@@ -12,13 +12,14 @@ export const CENTER = { w: 7, d: 17.5 };
 export const platPos = i => ({ x: (i % 2 ? 1 : -1) * PLAT.x, z: (i < 2 ? -1 : 1) * PLAT.z });
 export const GIMMICKS = ['collapse', 'hammer', 'mimic', 'spring'];
 
+const FLOOR = [[0x6b2f43, 0x5f2a3d], [0x2c4580, 0x273d73], [0x6e5630, 0x624c2a], [0x215f68, 0x1d545d]];
 function platVox(i) {
   const v = new Vox(), W = 16, D = 13;
   const corner = (x, z) => (x === 0 || x === W - 1) && (z === 0 || z === D - 1);
-  const glyph = textVox(LETTERS[i], 1).m;
-  v.box(0, -1, 0, W, 2, D, (x, y, z) => corner(x, z) ? null : y < 0 ? C.slate2 : (x + z) % 2 ? C.slate : 0x40445f);
-  // 台面内嵌的字母水印，克制的明度差
-  for (const q of glyph.values()) if (q.z === 0) v.set(5 + q.x, 0, 10 - q.y, 0x565c7e);
+  const glyph = textVox(LETTERS[i], 1).m, [a, b] = FLOOR[i];
+  v.box(0, -1, 0, W, 2, D, (x, y, z) => corner(x, z) ? null : y < 0 ? C.slate2 : (x + z) % 2 ? a : b);
+  // 台面是队色的深色版，嵌一个亮队色大字母
+  for (const q of glyph.values()) if (q.z === 0) v.set(5 + q.x, 0, 10 - q.y, TEAM[i], { g: 0.3 });
   v.box(1, -2, 1, W - 2, 1, D - 2, C.wood2).box(2, -3, 2, W - 4, 1, D - 4, (x, y, z) => ((x + z) % 3 ? C.stone2 : C.stone));
   v.box(4, -4, 3, W - 8, 1, D - 6, C.stone2).box(6, -5, 5, W - 12, 1, D - 10, C.stone2);
   return v;
@@ -30,18 +31,16 @@ function rimVox(i) {
   for (const x of [0, W - 1]) for (const z of [0, D - 1]) v.set(x, 0, z, c, { g: 1 });
   return v;
 }
-/** 角落的巨型立体字母柱 */
-const pillarVox = i => {
-  const v = new Vox();
-  v.box(-5, 0, -2, 10, 2, 5, C.stone2).box(-4, 2, -1, 8, 1, 3, C.stoneL);
-  v.add(textVox(LETTERS[i], TEAM[i], { depth: 2, g: 0.22, edge: 0xffffff }), -2, 4, 0);
-  return v;
-};
+/** 答案牌：左边是队色字母块，右边是答案面板，正对镜头立在平台后沿 */
+export const CARD = { s: 0.344, tw: 7, pw: 16, h: 9, y: 2, z: -2.35, tilt: -0.87 };
+CARD.W = (CARD.tw + CARD.pw) * CARD.s; CARD.H = CARD.h * CARD.s;
+const tileVox = i => new Vox().box(-1, -1, -1, 9, 11, 1, C.white).box(0, 0, 0, 7, 9, 1, TEAM[i], { g: 0.25 }).add(textVox(LETTERS[i], 0x140c22, { depth: 1 }), 1, 1, 0);
+const panelVox = i => new Vox().box(0, -1, -1, 17, 11, 1, TEAM[i], { g: 0.25 }).box(0, 0, 0, 16, 9, 1, 0x39406b);
 const O = { s: PLAT.s, anchor: [8, 1, 6.5] };
 
 export class Arena {
-  constructor(scene, debris, sparks) {
-    this.scene = scene; this.debris = debris; this.sparks = sparks;
+  constructor(scene, debris, sparks, top) {
+    this.scene = scene; this.top = top; this.debris = debris; this.sparks = sparks;
     this.root = new THREE.Group(); scene.add(this.root);
     this.plats = LETTERS.map((_, i) => this.mkPlat(i));
     this.mkCenter(); this.raise = 1; this.raiseTo = 1; this.t = 0;
@@ -50,14 +49,11 @@ export class Arena {
     const p = platPos(i), g = new THREE.Group(); g.position.set(p.x, 0, p.z); this.root.add(g);
     const body = vmesh('plat' + i, () => platVox(i), O);
     const rim = vmesh('rim' + i, () => rimVox(i), O, makeVox({ glow: 0.9 })); rim.castShadow = false;
-    const pil = vmesh('pil' + i, () => pillarVox(i), { s: 0.24, anchor: [0, 0, 0] });
-    pil.position.set((i % 2 ? 1 : -1) * 4.5, 0, -3.2); pil.rotation.y = (i % 2 ? -1 : 1) * 0.16;
-    const holo = new THREE.Group(); holo.position.set((i % 2 ? -1 : 1) * 0.5, 0, -1.7);
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.1, 2.4, 8, 1, true), new THREE.MeshBasicMaterial({ color: TEAM[i], transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
-    beam.position.y = 1.2; const pad = vmesh('pad' + i, () => new Vox().cyl(0, 0, 0, 3.4, 1, TEAM[i], { g: 0.8 }).cyl(0, 0, 0, 2.4, 1, 0x2a2140), { s: 0.36 }); pad.castShadow = false;
-    holo.add(beam, pad); holo.visible = false;
-    g.add(body, rim, pil, holo);
-    return { i, g, body, rim, pil, holo, beam, item: null, p, alive: true, op: 0, t: 0, gim: null, warn: 0, win: 0 };
+    const card = new THREE.Group(), holo = new THREE.Group(), x0 = -CARD.W / 2, o = { s: CARD.s, anchor: [0, 4.5, 0] }; card.position.set(p.x, CARD.y, p.z + CARD.z); card.rotation.x = CARD.tilt; this.top.add(card);
+    const tile = vmesh('tile' + i, () => tileVox(i), o, makeVox({ glow: 0.55, roughness: 1, envMapIntensity: 0.15 })), panel = vmesh('panel' + i, () => panelVox(i), o, makeVox({ glow: 0.55, roughness: 1, envMapIntensity: 0.15 })); tile.castShadow = panel.castShadow = false;
+    tile.position.set(x0, 0, 0.1); panel.position.x = x0 + CARD.tw * CARD.s; holo.position.set(x0 + (CARD.tw + CARD.pw / 2 + 0.5) * CARD.s, 0, 2.6); card.add(tile, panel, holo);
+    g.add(body, rim);
+    return { i, g, body, rim, card, tile, panel, holo, item: null, p, alive: true, op: 0, t: 0, gim: null, warn: 0, win: 0 };
   }
   mkCenter() {
     const s = 0.5, W = 14, D = 35;
@@ -94,11 +90,16 @@ export class Arena {
     this.plats.forEach((p, i) => {
       if (p.item) { p.holo.remove(p.item); p.item = null; }
       if (!opts) return;
-      const it = buildOption(opts[i], 4.6); it.position.y = 3.6; it.traverse(m => { m.castShadow = false; m.receiveShadow = false; }); p.item = it; p.holo.add(it);
+      this.put(p, buildOption(opts[i], 3), { num: 0.1, set: 0.16, one: 0.3 }[opts[i].k] ?? 0.55);
     });
   }
+  /** 把答案缩放到正好填满面板 */
+  put(p, it, tilt) {
+    it.traverse(m => { m.castShadow = m.receiveShadow = false; }); const b = new THREE.Box3().setFromObject(it), d = b.getSize(new THREE.Vector3()), w = it.userData.spin ? Math.hypot(d.x, d.z) * 0.96 : d.x, k = Math.min((CARD.pw - 1) * CARD.s / w, (CARD.h + 0.4) * CARD.s / (d.y * Math.cos(tilt) + d.z * Math.sin(tilt)));
+    const g = new THREE.Group(); it.position.sub(b.getCenter(new THREE.Vector3())); g.add(it); g.userData = { ...it.userData, base: k, tilt }; p.item = g; p.holo.add(g);
+  }
   /** 魔法镜：封掉一座平台 */
-  seal(i) { const p = this.plats[i]; p.sealed = true; if (p.item) p.holo.remove(p.item); p.item = mesh('item:cross:red', 3.4, { fit: 'max', mat: MAT.holo }); p.item.userData.base = 3.4; p.hv = 0; p.holo.add(p.item); }
+  seal(i) { const p = this.plats[i]; p.sealed = true; if (p.item) p.holo.remove(p.item); this.put(p, mesh('item:cross:red', 3, { fit: 'max', mat: MAT.holo }), 0.1); p.hv = 0; }
   showHolo(on) { for (const p of this.plats) p.holoTo = on ? 1 : 0; }
   bridge(down) { this.raiseTo = down ? 0 : 1; }
   /** 启动处刑机关，返回小人命中所需的时间 */
@@ -129,12 +130,12 @@ export class Arena {
   rebuild() {
     for (const p of this.plats) {
       if (p.prop) { p.g.remove(p.prop); p.prop = null; }
-      if (!p.alive) { p.alive = true; p.op = 0.0001; p.body.visible = p.rim.visible = p.pil.visible = true; }
+      if (!p.alive) { p.alive = true; p.op = 0.0001; p.body.visible = p.rim.visible = true; }
       p.gim = null; p.sealed = false; p.win = 0; p.warn = 0; p.g.rotation.set(0, 0, 0); p.body.position.y = 0;
     }
   }
   crumble(p, up = 5) {
-    p.body.visible = p.rim.visible = p.pil.visible = false;
+    p.body.visible = p.rim.visible = false;
     if (!p.br) p.br = platVox(p.i).bricks(O).filter((_, k) => k % 2 === 0);
     for (const b of p.br) this.debris.emit(p.p.x + b.x, b.y, p.p.z + b.z, b.c, { s: 0.7, life: 2.4, g: -20, spin: 7, delay: Math.hypot(b.x, b.z) * 0.035, v: [b.x * fx.f(0.1, 0.5), fx.f(-1, up), b.z * fx.f(0.1, 0.5)] });
     this.sparks.burst(p.p.x, 0.5, p.p.z, TEAM[p.i], 26, { speed: 13, s: 0.35, spread: 3 });
@@ -145,12 +146,12 @@ export class Arena {
     const r = this.raiseTo ? inQ(this.raise) : 1 - outBounce(1 - this.raise);
     this.bridges.forEach((b, i) => { b.h.rotation.z = b.sx * r * 1.35; if (prev !== this.raise) b.gear.rotation.y += dt * 7; b.h.visible = this.plats[i].alive || r > 0.5; });
     for (const p of this.plats) {
-      const h = (p.hv = damp(p.hv ?? 0, p.holoTo || 0, 9, dt)); p.holo.visible = h > 0.02;
+      const h = (p.hv = damp(p.hv ?? 0, p.holoTo || 0, 9, dt)); p.holo.visible = p.panel.visible = h > 0.02; p.panel.scale.x = Math.max(0.01, clamp(h));
+      const cu = (p.cv = damp(p.cv ?? 1, p.body.visible && !p.gim ? 1 : 0, 14, dt)) * (p.win ? 1.06 + Math.sin(t * 9) * 0.05 : 1); p.card.visible = cu > 0.03; p.card.scale.setScalar(Math.max(0.01, cu)); p.tile.material.color.setScalar(p.sealed ? 0.3 : 1); p.panel.material.color.setScalar(p.sealed ? 0.45 : 1);
       if (p.item) {
-        const e = outBack(clamp(h)); p.item.scale.setScalar(Math.max(0.001, e) * (p.item.userData.base || 1)); p.item.position.y = 2.2 * e + 1.5 + Math.sin(t * 2.1 + p.i) * 0.13;
-        p.item.rotation.y = p.item.userData.spin ? t * 1.3 : p.item.userData.sway ? Math.sin(t * 1.2) * 0.7 : Math.sin(t * 1.4 + p.i) * 0.14; p.item.rotation.x = -0.32;
+        const e = outBack(clamp(h)); p.item.scale.setScalar(Math.max(0.001, e) * (p.item.userData.base || 1));
+        p.item.rotation.y = p.item.userData.spin ? t * 1.3 : p.item.userData.sway ? Math.sin(t * 1.2) * 0.7 : Math.sin(t * 1.4 + p.i) * 0.14; p.item.rotation.x = p.item.userData.tilt;
       }
-      p.beam.material.opacity = 0.17 * h; p.beam.scale.y = Math.max(0.01, h);
       // 重建：从下方弹起拼合
       if (p.op > 0 && p.op < 1) { p.op = Math.min(1, p.op + dt * 1.25); const e = outElastic(p.op); p.g.position.y = -14 * (1 - outC(p.op)); p.g.scale.setScalar(0.4 + 0.6 * e); } else if (p.op >= 1) { p.op = 0; p.g.position.y = 0; p.g.scale.setScalar(1); }
       // 灯带：平时本色，处刑预警变红闪烁
@@ -178,7 +179,7 @@ export class Arena {
       a.rotation.x = -ang; b.rotation.set(-ang, Math.PI, 0);
       if (!p.fired && cl >= 1) { p.fired = true; this.on?.('chomp', p.i); this.debris.burst(p.p.x, 1.5, p.p.z, [0xffffff, C.woodL, C.gold], 34, { speed: 10, s: 0.34 }); }
       if (t > 0.62) { const c = t - 0.62; q.scale.set(1 + Math.sin(c * 18) * 0.05 * Math.exp(-c * 2), 1 - Math.sin(c * 18) * 0.1 * Math.exp(-c * 2), 1); }
-      if (t > 1.5 && p.body.visible) p.body.visible = p.rim.visible = p.pil.visible = false;
+      if (t > 1.5 && p.body.visible) p.body.visible = p.rim.visible = false;
       if (t > 1.5) q.position.y = 0.2 - 30 * inQ(seg(t, 1.5, 2.4)); q.visible = t < 2.4;
       if (!p.burp && t > 1.2) { p.burp = true; this.on?.('burp', p.i); this.sparks.burst(p.p.x, 3, p.p.z, [0xbfe9ff, 0xffffff], 16, { speed: 6, s: 0.3, g: 3, drag: 1.5 }); }
     } else p.burp = false;
@@ -186,7 +187,7 @@ export class Arena {
       const k = seg(t, 0.12, 0.32), y = 6.5 * outElastic(clamp(k * 0.9 + seg(t, 0.32, 1.1) * 0.1));
       p.g.position.y = t < 1.2 ? y : y - 26 * inQ(seg(t, 1.2, 2.0)); q.position.y = -8.6; q.scale.y = clamp(0.3 + k, 0.3, 1.3);
       if (!p.fired && t > 0.2) { p.fired = true; this.on?.('spring', p.i); }
-      if (t > 2) { p.body.visible = p.rim.visible = p.pil.visible = q.visible = false; p.g.position.y = 0; }
+      if (t > 2) { p.body.visible = p.rim.visible = q.visible = false; p.g.position.y = 0; }
     }
   }
 }

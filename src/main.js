@@ -26,7 +26,7 @@ if (P.has('clean')) document.body.classList.add('clean', 'nofeed');
 const G = (window.__G = { seed, speed: 1, paused: false, qmode: 'auto', t: 0 });
 G.audio = new Audio8(); G.view = new View($('gl')); const { view, audio } = G;
 G.sea = new Sea(view.scene); G.debris = new Debris(view.scene, 3000); G.sparks = new Debris(view.scene, 1000, 1);
-G.arena = new Arena(view.scene, G.debris, G.sparks); G.crowd = new Crowd(view.scene, 200); G.theatre = new Theatre(view, audio);
+G.arena = new Arena(view.scene, G.debris, G.sparks, view.top); G.crowd = new Crowd(view.scene, 200); G.theatre = new Theatre(view, audio);
 G.hud = new Hud($('hud'), view); G.hud.clock = () => G.t; G.players = new Players(seed, G.crowd, G.debris, G.sparks, view, audio); G.live = new MockLive(seed);
 G.dir = new Director({ seed, theatre: G.theatre, arena: G.arena, players: G.players, audio, view, live: G.live, hud: G.hud, sea: G.sea, sparks: G.sparks, debris: G.debris });
 G.arena.on = (e, i) => { audio.play({ crumble: 'crumble', smash: 'smash', chomp: 'chomp', burp: 'burp', spring: 'spring' }[e]); view.shake = Math.max(view.shake, { smash: 0.7, crumble: 0.4, chomp: 0.5, spring: 0.4 }[e] || 0); void i; };

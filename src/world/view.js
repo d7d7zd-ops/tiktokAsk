@@ -13,7 +13,7 @@ class DualPass extends Pass {
   render(r, w, read) {
     const { v } = this; r.setRenderTarget(this.renderToScreen ? null : read);
     r.autoClear = false; r.setClearColor(0x1a1030, 1); r.clear();
-    r.render(v.scene, v.cam); r.clearDepth(); r.render(v.stage, v.tcam); r.autoClear = true;
+    r.render(v.scene, v.cam); r.clearDepth(); r.render(v.top, v.cam); r.clearDepth(); r.render(v.stage, v.tcam); r.autoClear = true;
   }
 }
 const Final = {
@@ -44,6 +44,8 @@ export class View {
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NoToneMapping; r.info.autoReset = false;
     const env = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene = new THREE.Scene(); this.stage = new THREE.Scene(); this.scene.environment = this.stage.environment = env; this.scene.environmentIntensity = 0.5;
+    // —— 答案牌单独一层：画在人群之后，多少人、多大的巨人都挡不住
+    this.top = new THREE.Scene(); this.top.environment = env; this.top.environmentIntensity = 0.5; const tl = new THREE.DirectionalLight(0xffffff, 1.1); tl.position.set(-14, 46, 30); this.top.add(tl, new THREE.HemisphereLight(0xffffff, 0x9a94b8, 0.9));
     // —— 群岛机位：约 52° 俯视 + 28° FOV
     this.cam = new THREE.PerspectiveCamera(28, ASPECT, 50, 330);
     this.sun = new THREE.DirectionalLight(0xffeccc, 3); this.sun.position.set(-22, 46, 22);

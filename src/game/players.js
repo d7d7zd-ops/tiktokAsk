@@ -6,20 +6,22 @@ import { PLAT, platPos } from '../world/arena.js';
 import { skinBricks, CROWN_Y } from '../world/crowd.js';
 import { clamp, lerp, damp, arc, seg, inQ, outQ, outBack, outBounce, step, TAU } from '../core/ease.js';
 
+/** 平台后排留给答案牌，小人从这条线往前站 */
+const PZ = 0.2, mid = (a, b) => (a[0] ** 2 * 0.7 + (a[1] - 2.2) ** 2) - (b[0] ** 2 * 0.7 + (b[1] - 2.2) ** 2);
 const CSLOT = [], PSLOT = [], GSLOT = [];
 for (let z = 0; z < 15; z++) for (let x = 0; x < 5; x++) { const X = (x - 2) * 1.2 + (z % 2 ? 0.2 : -0.2), Z = (z - 7) * 1.12; if (Math.abs(X) + Math.max(0, Math.abs(Z) - 5.4) < 3.0) CSLOT.push([X, Z]); }
-for (let z = 0; z < 6; z++) for (let x = 0; x < 9; x++) PSLOT.push([(x - 4) * 1.16 + (z % 2 ? 0.22 : -0.22), -1.15 + z * 0.98]);
-for (let i = 0; i < 30; i++) { const a = i / 30 * TAU; GSLOT.push([Math.cos(a) * 6.1, Math.sin(a) * 4.4 + 0.4]); }
+for (let z = 0; z < 6; z++) for (let x = 0; x < 9; x++) PSLOT.push([(x - 4) * 1.16 + (z % 2 ? 0.22 : -0.22), PZ + z * 0.8]);
+for (let i = 0; i < 30; i++) { const a = i / 30 * TAU; GSLOT.push([Math.cos(a) * 6.1, Math.sin(a) * 2.9 + 1.7]); }
 /** 人越多站得越密：每档间距 f，站位数随之增加。平台与安全岛各一套，一座平台最多约 500 人 */
 const DENSE = [1, 0.8, 0.64, 0.5, 0.4, 0.32];
 const dense = (at, f) => {
   const out = []; if (at < 0) { for (let z = -8; z <= 8; z += 1.12 * f) for (let x = -2.6, k = 0; x <= 2.7; x += 1.2 * f, k++) { const X = x + (Math.round(z / (1.12 * f)) & 1 ? 0.2 : -0.2) * f; if (Math.abs(X) + Math.max(0, Math.abs(z) - 5.4) < 3.0) out.push([X, z]); } return out.sort((a, b) => a[0] ** 2 + a[1] ** 2 - b[0] ** 2 - b[1] ** 2); }
-  for (let z = -1.15; z <= 3.85; z += 0.98 * f) for (let x = -4.7; x <= 4.75; x += 1.16 * f) out.push([x + (Math.round(z / (0.98 * f)) & 1 ? 0.2 : -0.2) * f, z]); return out.sort((a, b) => (a[0] ** 2 * 0.7 + (a[1] - 1.6) ** 2) - (b[0] ** 2 * 0.7 + (b[1] - 1.6) ** 2));
+  for (let z = PZ; z <= 4.25; z += 0.8 * f) for (let x = -4.7; x <= 4.75; x += 1.16 * f) out.push([x + (Math.round(z / (0.8 * f)) & 1 ? 0.2 : -0.2) * f, z]); return out.sort(mid);
 };
 /** 连对三题以上，脚下冒火 */
 const HOT = [0xff4d2e, 0xff9b2f, 0xffe03a];
 const near = (a, b) => (a[0] ** 2 + a[1] ** 2) - (b[0] ** 2 + b[1] ** 2);
-CSLOT.sort(near); PSLOT.sort((a, b) => (a[0] ** 2 * 0.7 + (a[1] - 1.6) ** 2) - (b[0] ** 2 * 0.7 + (b[1] - 1.6) ** 2));
+CSLOT.sort(near); PSLOT.sort(mid);
 const LV = { c: DENSE.map((f, i) => (i ? dense(-1, f) : CSLOT)), p: DENSE.map((f, i) => (i ? dense(0, f) : PSLOT)) };
 const levels = k => (k === 'c' ? LV.c : LV.p);
 /** 不答题多少题后离场；有命的人只等 1 题，免得命被白白扣光 */

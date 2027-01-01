@@ -90,6 +90,7 @@ export const MAT = {
   jelly: makeVox({ roughness: 0.12, transparent: true, opacity: 0.86, envMapIntensity: 1.2, bevel: 0.24 }),
   glass: makeVox({ roughness: 0.05, transparent: true, opacity: 0.1, envMapIntensity: 1.2, depthWrite: false, bevel: 0.12 }),
   tint: makeVox({ roughness: 0.08, transparent: true, opacity: 0.2, envMapIntensity: 1.6, depthWrite: false, bevel: 0.14 }),
+  tintB: makeVox({ roughness: 0.6, transparent: true, opacity: 0.45, envMapIntensity: 0.5, depthWrite: false, bevel: 0.14, glow: 0.4 }),
   holo: makeVox({ roughness: 0.4, envMapIntensity: 0.4 }),
   black: new THREE.MeshBasicMaterial({ color: 0x1a0d1c }),
 };

@@ -6,7 +6,7 @@ import { avatar } from './avatar.js';
 import { photoEl } from './photo.js';
 import { Signs } from './signs.js';
 import { pixText } from './cutin.js';
-import { platPos, PLAT } from '../world/arena.js';
+import { platPos, PLAT, CARD } from '../world/arena.js';
 
 const PAL = { k: '#33284d', w: '#ffffff', l: '#e6e9f5', s: '#aab4ca', d: '#6a748f', n: '#9b6237', m: '#6f4226', t: '#e3b072', g: '#4bb648', h: '#2c8443', y: '#ffcf3a', o: '#ff9b2f', r: '#ee4540', b: '#4a8cf7', p: '#ff8fbc', c: '#7fe3ee', e: '#f6ead0' };
 const hex = n => '#' + n.toString(16).padStart(6, '0');
@@ -79,7 +79,7 @@ export class Hud {
   /** 题目文字：读题时居中大字，演题和抢台时停在舞台上方；why=true 为揭晓解释 */
   ask([zh, en], why = false, high = false) { this.qa.classList.toggle('high', high); this.qz.textContent = zh; this.qn.textContent = en; this.qa.classList.toggle('why', why); this.qa.classList.remove('in'); void this.qa.offsetWidth; this.qa.classList.add('in'); }
   setLang(l) { this.lang = ['zh', 'en'].includes(l) ? l : 'both'; this.root.dataset.lang = this.lang; }
-  like() { const now = performance.now(); if (now - (this.lh || 0) < 120) return; this.lh = now; const h = el('lheart', this.lb); h.style.left = 4 + Math.random() * 90 + '%'; h.textContent = '♥'; h.onanimationend = () => h.remove(); if (this.lb.querySelectorAll('.lheart').length > 14) this.lb.querySelector('.lheart').remove(); }
+  like() { const now = performance.now(); if (now - (this.likeAt || 0) < 120) return; this.likeAt = now; const h = el('lheart', this.lb); h.style.left = 4 + Math.random() * 90 + '%'; h.textContent = '♥'; h.onanimationend = () => h.remove(); if (this.lb.querySelectorAll('.lheart').length > 14) this.lb.querySelector('.lheart').remove(); }
   likeFull() { this.lb.classList.remove('full'); void this.lb.offsetWidth; this.lb.classList.add('full'); }
   /** 礼物横幅：同一人连击只刷新数字 */
   gift(name, id, n) {
@@ -106,9 +106,9 @@ export class Hud {
     this.cnt.forEach((e, i) => { const p = platPos(i), v = ['choose', 'replay', 'judge'].includes(dir.phase) ? c[i] : 0, on = v > 0 && dir.arena.plats[i].alive && !(dir.boxMode && dir.phase !== 'judge'); e.classList.toggle('on', on); if (!on) return; set(e, '' + v); this.view.project(p.x + (i % 2 ? -1 : 1) * 4.6, 0, p.z + PLAT.d / 2 + 0.2, o); at(e, o[0], o[1]); });
     if (dir.phase === 'podium' || dir.phase === 'intro') this.signs.clear(); else this.signs.update(t, W, H, players.list, this.headAt.bind(this), this.keep(dir)); this.three(dir);
   }
-  /** 答案图标在屏幕上的位置 [x, y, w, h]，头像不许挡 */
+  /** 答案牌在屏幕上的位置 [x, y, w, h]，头像不许挡 */
   keep(dir) {
-    const out = [], a = [0, 0], b = [0, 0]; dir.arena.plats.forEach((p, i) => { if (!p.alive || !p.holo.visible || !p.item) return; const c = platPos(i), x = c.x + (i % 2 ? -0.5 : 0.5), z = c.z - 1.7; this.view.project(x - 2.3, 5.1, z, a); this.view.project(x + 2.3, 2, z, b); out.push([a[0], a[1], b[0] - a[0], b[1] - a[1]]); }); return out;
+    const out = [], a = [0, 0], b = [0, 0], w = CARD.W / 2 + 0.4, h = CARD.H / 2 + 0.4, c = Math.cos(CARD.tilt), n = Math.sin(CARD.tilt); dir.arena.plats.forEach((p, i) => { if (!p.card.visible) return; const o = platPos(i), z = o.z + CARD.z, r = p.holo.visible ? w : -w + 3.2; this.view.project(o.x - w, CARD.y + h * c, z + h * n, a); this.view.project(o.x + r, CARD.y - h * c, z - h * n, b); out.push([a[0], a[1], b[0] - a[0], b[1] - a[1]]); }); return out;
   }
   /** 常驻小条：本局前三名的头像和分数，每题揭晓后更新 */
   three(dir) {

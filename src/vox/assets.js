@@ -112,9 +112,9 @@ export function buildOption(o, H = 3.4, mat = MAT.holo) {
     for (const [, r] of all) { const m = vmesh('raw|' + r, () => voxOf(r), { anchor: [0, 10, 0] }, mat); m.scale.setScalar(s); g.add(m); }
     g.userData.spin = false; g.userData.sway = true;
   } else if (o.k === 'corner') {
-    const s = H * 0.42, inner = new THREE.Group();
+    const s = H * 0.46, inner = new THREE.Group();
     for (let i = 0; i < 8; i++) {
-      const on = i === o.i, m = mesh(on ? o.item : `unit:${o.color}`, on ? s * 0.95 : s * 0.9, { fit: on ? 'max' : 'raw', mat: on ? mat : MAT.tint });
+      const on = i === o.i, m = mesh(on ? o.item : `unit:${o.color}`, on ? s * 0.95 : s * 0.9, { fit: on ? 'max' : 'raw', mat: on ? mat : MAT.tintB });
       m.position.set((i & 1 ? 0.5 : -0.5) * s, (i & 2 ? 0.5 : -0.5) * s, (i & 4 ? 0.5 : -0.5) * s); inner.add(m);
       if (!on) m.renderOrder = 3;
     }
