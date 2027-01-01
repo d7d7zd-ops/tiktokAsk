@@ -16,7 +16,7 @@ export function buildPanel(root, G) {
     <label class="row" for="dl"><span>直播延迟</span><output id="dlo"></output></label><select id="dl"></select><p class="hint">填手机上看到的画面比这里慢几秒。倒计时归零后会多等这几秒再加 1 秒，把还在路上的答案收进来。</p>
     <label class="row" for="lg2"><span>题目文字</span></label><select id="lg2"><option value="both">中文 + English</option><option value="zh">中文</option><option value="en">English</option></select>
     <label class="row" for="lk"><span>点赞目标（满了重播题目）</span><output id="lko">600</output></label><input type="range" id="lk" min="100" max="5000" step="100" value="600"><div class="btns"><button type="button" id="lkb">点赞 ×50</button></div></section>
-  <section class="rank"><h2>今日榜</h2><p class="hint">活着答对 100 分，越快越多，连对再加分。幽灵不得分；礼物保下来的题不给分，但不断连对。</p><ol id="rk"></ol><div class="btns"><button type="button" id="rkc">清空今日榜</button></div></section>
+  <section class="rank"><h2>今日榜</h2><p class="hint">活着答对 100 分，越快越多，连对再加分。小云朵不得分；礼物保下来的题不给分，但不断连对。</p><ol id="rk"></ol><div class="btns"><button type="button" id="rkc">清空今日榜</button></div></section>
   <section><h2>送礼物</h2><div id="gl2">${Object.entries(GIFTS).map(([k, g]) => `<button type="button" data-gift="${k}"><img class="ico" alt="" src="${iconURL(g.icon, g.color)}"><span><b>${g.name}</b><small>${g.tip}</small></span><span>${g.cost} 钻</span></button>`).join('')}</div><div class="btns"><button type="button" id="mg">观众随机送礼：开</button></div></section>
   <section><h2>模拟直播间</h2>
     <label class="row" for="vw"><span>观众人数</span><output id="vwo">70</output></label><input type="range" id="vw" min="10" max="500" step="10" value="70">

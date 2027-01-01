@@ -20,7 +20,7 @@ export class LiveSource {
 export function parseChoice(txt) {
   const s = String(txt ?? '').trim(); return /^[A-Da-d]$/.test(s) ? s.toUpperCase().charCodeAt(0) - 65 : -1;
 }
-const NAMES = 'Mika_07,luna.moon,小鱼干,Tomás,ayşe♡,NoobKing,Priya✨,ジュン,민지쓰,Omar.K,chloe_x,BigBen,阿柴不柴,Sofía,Кот Борис,pixelpapa,Yuki,Diego99,Nana🍌,Kwame,lil.toast,Hana하나,Marek,Zoë,熊猫快跑,Ravi,ElenaP,sk8rboi,Ngọc,Jules,mochi_mo,Big Tony,Aïcha,Leo🦁,可乐加冰,Fatima,Oskar,Bruna,タコ焼き,Ivy,Sam_the_ham,Lucía,Viktor,peach.y,Dante,爱吃西瓜,Amara,Finn,Kaia,Jin,wafflz,Nico,Dilan,Rosa,TurboSnail,Emre,Lina,ghostpepper,Mateo,Suki,Bao,Olga,cactusjack_,Theo,Yara,Kim진,Pablo,sunnyside,Ines,Duc,Marta,koala.kev,Anders,Noor,ミカン,Gus,Elif,Paolo,DJ Bun,Tara'.split(',');
+const NAMES = 'Mika_07,luna.moon,小鱼干,Tomás,ayşe♡,NoobKing,Priya✨,ジュン,민지쓰,Omar.K,chloe_x,BigBen,阿柴不柴,Sofía,Кот Борис,pixelpapa,Yuki,Diego99,Nana🍌,Kwame,lil.toast,Hana하나,Marek,Zoë,熊猫快跑,Ravi,ElenaP,sk8rboi,Ngọc,Jules,mochi_mo,Big Tony,Aïcha,Leo🦁,可乐加冰,Fatima,Oskar,Bruna,タコ焼き,Ivy,Sam_the_ham,Lucía,Viktor,peach.y,Dante,爱吃西瓜,Amara,Finn,Kaia,Jin,wafflz,Nico,Dilan,Rosa,TurboSnail,Emre,Lina,redpepper,Mateo,Suki,Bao,Olga,cactusjack_,Theo,Yara,Kim진,Pablo,sunnyside,Ines,Duc,Marta,koala.kev,Anders,Noor,ミカン,Gus,Elif,Paolo,DJ Bun,Tara'.split(',');
 const TALK = { show: ['👀', 'wait what', '看仔细了', 'lol', 'ez', '???', 'that one is sus', 'ㅋㅋㅋ', '哈哈哈', 'ojo 👁️', 'なにこれw', 'omg'], choose: ['trust me', '跟我走!', 'nooo', 'vamos', '别信他', '100% sure', '大丈夫?', 'uhh'], dead: ['NOOOO', '😭😭', '看漏了', 'jajaja', 'so close', '억울해', 'I KNEW IT', 'next time', '再来'], win: ['EZ 😎', 'LETS GOO', '眼神好!', 'gg', 'やった', '👑👑👑'] };
 
 export class MockLive extends LiveSource {

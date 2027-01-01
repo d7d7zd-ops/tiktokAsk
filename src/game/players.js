@@ -27,9 +27,10 @@ const levels = k => (k === 'c' ? LV.c : LV.p);
 /** 不答题多少题后离场；有命的人只等 1 题，免得命被白白扣光 */
 const IDLE = 5, IDLE_LIFE = 1;
 
+const FRONT = 4.7;
 export class Players {
   constructor(seed, crowd, debris, sparks, view, audio) { Object.assign(this, { crowd, debris, sparks, view, audio }); this.r = new Rng(seed ^ 0xabcdef); this.map = new Map(); this.list = []; this.occ = { c: new Map(), 0: new Map(), 1: new Map(), 2: new Map(), 3: new Map(), g0: new Map(), g1: new Map(), g2: new Map(), g3: new Map(), gc: new Map() }; this.t = 0; this.lv = { c: 0, 0: 0, 1: 0, 2: 0, 3: 0 }; this.bank = new Map(); this.game = 0; this.total = 0; }
-  /** 随时可以直接上场；只有本局已经死过、退出又回来的人仍是幽灵（有命的除外） */
+  /** 随时可以直接上场；只有本局已经死过、退出又回来的人仍是小云朵（有命的除外） */
   join(uid, name, you = false) {
     let p = this.map.get(uid); if (p) return p; const r = this.r, old = this.bank.get(uid) || this.board?.look(uid), ghost = old?.died === this.game && !(old.shield > 0); this.bank.delete(uid);
     p = { id: uid, name, you, skin: r.pick(SKINS), color: r.pick(COLORS), choice: -1, at: -1, state: ghost ? 'ghost' : 'alive', gs: 0, wins: 0, crown: 0, rank: this.board?.rk.get(uid) || 0, big: 1, ph: r.f(0, 6), sp: r.f(8.5, 11.5), pos: new THREE.Vector3(r.f(-2.4, 2.4), 9, r.f(-6, 6)), path: [], ry: 0, spawn: 0, box: 0, fx: null, talk: 0, last: 0, act: 0, ...old, born: this.total };
@@ -43,7 +44,7 @@ export class Players {
       for (const p of m.values()) { if (p.sl === i || p.fx || p.box) continue; const s = this.slot(p); if (p.path.length) p.path[p.path.length - 1] = s; else p.path = [s]; } }
   }
   /** 拥挤时普通小人缩小；自己、送过礼的人、戴皇冠的保持原大小 */
-  crowdScale(p) { if (p.you || p.crown || p.solo || p.shield > 0 || p.lead || p.goldLeft > 0 || p.sk === undefined) return 1; const f = p.state === 'ghost' ? Math.sqrt(36 / Math.max(36, this.occ[p.sk].size)) : DENSE[this.lv[p.sk]]; return Math.min(1, Math.max(0.46, f * 1.25)); }
+  crowdScale(p) { if (p.you || p.crown || p.solo || p.shield > 0 || p.lead || p.wands > 0 || p.goldLeft > 0 || p.sk === undefined) return 1; const f = p.state === 'ghost' ? Math.sqrt(36 / Math.max(36, this.occ[p.sk].size)) : DENSE[this.lv[p.sk]]; return Math.min(1, Math.max(0.46, f * 1.25)); }
   leave(uid) { const q = this.map.get(uid); if (q) this.bank.set(uid, { skin: q.skin, color: q.color, wins: q.wins, shield: q.shield || 0, died: q.state === 'alive' ? -1 : this.game, pass: q.pass || 0, goldLeft: q.goldLeft || 0 }); this.drop(uid); }
   drop(uid) { const p = this.map.get(uid); if (!p) return; this.free(p); this.map.delete(uid); this.list.splice(this.list.indexOf(p), 1); }
   key(p, at) { return p.state === 'ghost' ? (at < 0 ? 'gc' : 'g' + at) : at < 0 ? 'c' : at; }
@@ -51,7 +52,7 @@ export class Players {
   seat(p, at) { this.free(p); p.at = at; const k = this.key(p, at), m = this.occ[k]; let i = 0; while (m.has(i)) i++; m.set(i, p); p.sk = k; p.si = i; }
   slot(p) {
     p.sl = this.lv[p.sk]; const at = p.at, g = p.state === 'ghost', S = g ? GSLOT : levels(p.sk)[this.lv[p.sk]], i = p.si, ring = g ? Math.floor(i / 30) : 0, q = S[g ? (i * 11) % S.length : i % S.length], o = i >= S.length ? 0.55 : 0, c = at < 0 ? { x: 0, z: 0 } : platPos(at);
-    if (g && at < 0) return [Math.sin(i * 2.4) * (2.4 + (i % 3) * 0.7 + ring * 0.5), Math.cos(i * 1.7) * (8.2 + (ring % 3) * 0.7)]; if (g) { const a = ring * 0.11, k = 1 + (ring % 4) * 0.11; return [c.x + q[0] * k * Math.cos(a) - q[1] * Math.sin(a) * 0.5, c.z + q[1] * k + Math.sin(a * 3) * 0.4]; } return [c.x + q[0] + o, c.z + q[1] + o * 0.8];
+    if (g && at < 0) return [Math.sin(i * 2.4) * (2.4 + (i % 3) * 0.7 + ring * 0.5), Math.cos(i * 1.7) * (8.2 + (ring % 3) * 0.7)]; if (g) { const a = ring * 0.11, k = 1 + (ring % 4) * 0.11; return [c.x + q[0] * k * Math.cos(a) - q[1] * Math.sin(a) * 0.5, c.z + q[1] * k + Math.sin(a * 3) * 0.4]; } if (at >= 0 && p.wands > 0) return [c.x + q[0] * 0.8 + o, c.z + Math.max(q[1], FRONT)]; /* 送过仙女棒的站平台前沿，别被人堆和答案牌挡住 */ return [c.x + q[0] + o, c.z + q[1] + o * 0.8];
   }
   /** 发了弹幕（不限字母）：放大、名牌点亮、脚下光圈 3 秒，方便找到自己 */
   call(uid) { const p = this.map.get(uid); if (!p) return; p.callT = this.t + 2; p.bump = Math.max(p.bump || 0, 0.8); }
@@ -67,8 +68,10 @@ export class Players {
       const bz = a => platPos(a).z * 0.95 + ((p.si % 5) - 2) * 0.42, sx = a => (a % 2 ? 1 : -1); if (from >= 0) p.path.push([sx(from) * 6.6, bz(from)], [sx(from) * 3.0, bz(from)]); if (i >= 0) p.path.push([sx(i) * 3.0, bz(i)], [sx(i) * 6.6, bz(i)]);
     } p.path.push(s);
   }
-  /** 当前应有体型：王冠、队长略大，黄金巨人保底 */
-  sizeOf(p) { return (p.starT > this.t ? 1 : this.crowdScale(p)) * (p.callT > this.t ? 1.2 : 1) * Math.max(p.starT > this.t ? 2.5 : 0, p.solo ? 2 : [1, 1.4, 1.3, 1.2][p.crown || 0] * (p.lead ? 1.25 : 1), p.goldLeft > 0 ? 2.7 : 1); }
+  /** 礼物复活小云朵时保留他这题已选的答案 */
+  reviveKeep(p, boxMode, delay = 0) { const c = p.choice; this.reviveCenter(p, delay); if (boxMode !== null && c >= 0) this.choose(p, c, boxMode); }
+  /** 当前应有体型：王冠、仙女棒第一根 1.27 倍、之后每根 +0.07（最多 1.9 倍，本局有效），黄金巨人保底 */
+  sizeOf(p) { return (p.starT > this.t ? 1 : this.crowdScale(p)) * (p.callT > this.t ? 1.2 : 1) * Math.max(p.starT > this.t ? 2.5 : 0, p.solo ? 2 : Math.min(2.1, [1, 1.4, 1.3, 1.2][p.crown || 0] * (p.wands > 0 ? 1.2 + 0.07 * Math.min(10, p.wands) : 1)), p.goldLeft > 0 ? 2.7 : 1); }
   /** 收到强化礼物时走到安全岛最前排，别埋在人堆里 */
   toFront(p) { if (p.state === 'alive' && p.at < 0 && !p.box) { p.path = [[this.r.f(-1.6, 1.6), 8.6]]; } }
   /** 巨人落地：把旁边的人震得跳起来 */
@@ -82,7 +85,7 @@ export class Players {
   counts() { const c = [0, 0, 0, 0]; let alive = 0, ghost = 0; for (const p of this.list) { if (p.state === 'alive') { alive++; if (p.at >= 0) c[p.at]++; } else ghost++; } return { c, alive, ghost }; }
   /** 自动答对（神秘空投）：平台被处刑的瞬间接走，飞到正确平台（不消耗命） */
   lift(p, delay = 0) { p.savedQ = this.total; const x = p.pos.x, z = p.pos.z; this.seat(p, this.safe); p.choice = this.safe; p.box = 0; p.path = []; p.fx = { k: 'lift', t: -delay, x, z, s: this.slot(p) }; }
-  /** 最后一座错台倒下时，把还没到位的人（没选台的、幽灵）也送过去；幽灵算答对一题 */
+  /** 最后一座错台倒下时，把还没到位的人（没选台的、小云朵）也送过去；小云朵算答对一题 */
   liftRest() { for (const p of this.list) { if (!(p.pass > 0) || p.at === this.safe && p.choice === this.safe) continue; if (p.state === 'alive') this.lift(p, this.r.f(0, 0.2)); else if (p.state === 'ghost') { p.savedQ = this.total; p.choice = this.safe; this.seat(p, this.safe); } } }
   /** 平台处刑：gim 决定死法 */
   kill(i, gim, delay) {
@@ -101,7 +104,7 @@ export class Players {
       // 行走
       let moving = false; if (p.path.length) { let d = p.sp * dt * (p.box && boxMode ? 0.4 : 1); while (d > 0 && p.path.length) { const [x, z] = p.path[0], dx = x - p.pos.x, dz = z - p.pos.z, l = Math.hypot(dx, dz); if (l <= d) { p.pos.x = x; p.pos.z = z; p.path.shift(); d -= l; } else { p.pos.x += dx / l * d; p.pos.z += dz / l * d; p.want = Math.atan2(dx, dz); d = 0; } } moving = true; } else if (p.box && boxMode) { const a = t * 0.7 + p.ph * 3; const w = this.boxK; p.path.push([Math.sin(a * 1.7) * 2.3 + Math.sin(p.ph * 7) * (1 - w) * 0.9, Math.cos(a * (1 + 0.3 * Math.sin(p.ph * 5) * (1 - w)) + p.ph * 11 * (1 - w)) * 6.4]); }
       if (!moving) p.want = 0; let dr = ((p.want || 0) - p.ry + Math.PI * 3) % TAU - Math.PI; p.ry += dr * Math.min(1, dt * 14); e.x = p.pos.x; e.z = p.pos.z; e.ry = p.ry;
-      const f = st * 2.6 + p.ph; if (moving) { const h = Math.abs(Math.sin(f * 4.2)); e.y = h * 0.55; if (B > 1.6) { if (h < 0.3 && p.ph0 > 0.3) this.quake(p, 1.6 * B); p.ph0 = h; } e.leg = Math.sin(f * 8.4) * 1.1; e.al = -Math.sin(f * 8.4) * 1.2; e.ar = Math.sin(f * 8.4) * 1.2; const q = 1 + (h - 0.5) * 0.24; e.sy = q; e.sx = 1 / Math.sqrt(q); }
+      const f = st * 2.6 + p.ph; if (moving) { const h = Math.abs(Math.sin(f * 4.2)); e.y = h * 0.55; if (B > 2.2) { if (h < 0.3 && p.ph0 > 0.3) this.quake(p, 1.6 * B); p.ph0 = h; } e.leg = Math.sin(f * 8.4) * 1.1; e.al = -Math.sin(f * 8.4) * 1.2; e.ar = Math.sin(f * 8.4) * 1.2; const q = 1 + (h - 0.5) * 0.24; e.sy = q; e.sx = 1 / Math.sqrt(q); }
       else { const h = Math.max(0, Math.sin(f * 1.7)); e.y = p.happy ? Math.abs(Math.sin(f * 3)) * 0.8 : h * 0.14; e.head = Math.sin(f * 0.7) * 0.4; e.al = e.ar = p.happy ? 2.6 + Math.sin(f * 7) * 0.3 : p.scared ? 1.9 : 0.12 + h * 0.2; if (p.scared) { e.x += Math.sin(t * 60 + p.ph) * 0.05; e.sy = 0.93; } }
       if (this.dance && !moving) { const bt = st * 2.13 + (p.pos.x > 0 ? 0.5 : 0), k = bt % 1, sd = Math.floor(bt) & 1 ? 1 : -1; e.y = Math.sin(k * Math.PI) * 0.9; e.al = sd > 0 ? 2.8 : 0.5; e.ar = sd > 0 ? 0.5 : 2.8; e.leg = sd * 0.7; e.head = sd * 0.6; e.ry = Math.floor(bt) % 4 === 3 ? k * TAU : sd * 0.25; }
       if (this.scatter && !moving) { e.al = e.ar = 2.7; const q = Math.hypot(e.x, e.z) || 1; e.x += Math.sin(t * 50 + p.ph) * 0.05; if (q < 3.4) { p.pos.x += p.pos.x / q * dt * 1.5; p.pos.z += p.pos.z / q * dt * 3; } }
@@ -152,7 +155,7 @@ export class Players {
   }
   ghost(p, t, dt) { p.bump = Math.max(0, (p.bump || 0) - dt * 2.4); if (p.sparkle > t && Math.random() < dt * 12) this.sparks.emit(p.pos.x + this.r.f(-0.6, 0.6), (p.gy || 2) + 0.8, p.pos.z, 0xffe28a, { s: 0.15, life: 0.6, g: -3 });
     const s = this.slot(p); p.gt = (p.gt || 0) + dt; p.pos.x = damp(p.pos.x, s[0], 3.2, dt); p.pos.z = damp(p.pos.z, s[1], 3.2, dt); p.gy = damp(p.gy ?? 3, 2.4 + (p.si % 5) * 0.4, 2.6, dt); const b = step(t, 16), j = p.happy || this.dance ? Math.abs(Math.sin(b * 6.7 + p.ph)) * 0.9 : p.bump; p.hy = p.gy - 0.6;
-    const e = { color: p.color, x: p.pos.x + Math.sin(t * 1.2 + p.ph) * 0.2, y: p.gy + Math.sin(t * 2.2 + p.ph) * 0.22 + j - 0.6, z: p.pos.z, s: 0.92 * Math.min(1.8, p.size = this.sizeOf(p)) * outBack(clamp(p.gt / 0.4)) * (1 + p.pop * 0.3), ry: Math.sin(t * 0.8 + p.ph) * 0.5, rx: -0.3, flash: p.gs > 0 ? 0.35 + 0.3 * Math.sin(t * 8) : 0 };
+    const e = { color: p.color, x: p.pos.x + Math.sin(t * 1.2 + p.ph) * 0.2, y: p.gy + Math.sin(t * 2.2 + p.ph) * 0.22 + j - 0.6, z: p.pos.z, s: 0.7 * Math.min(1.8, p.size = this.sizeOf(p)) * outBack(clamp(p.gt / 0.4)) * (1 + p.pop * 0.3), ry: Math.sin(t * 0.8 + p.ph) * 0.5, rx: -0.3, flash: p.gs > 0 ? 0.35 + 0.3 * Math.sin(t * 8) : 0 };
     this.crowd.ghost.push(e); if (p.crown) this.crowd.addCrown({ ...e, flash: 0, crown: p.crown });
     if (p.gs > 0 && Math.random() < dt * 5) this.sparks.emit(p.pos.x, p.gy + 0.3, p.pos.z, 0xffe28a, { s: 0.12, life: 0.7, g: -2, v: [0, 1.5, 0] });
   }

@@ -68,7 +68,7 @@ export class Director {
     for (const p of P.list) { p.solo = false; P.go(p, -1); } audio.bgm = 'calm'; live.phase('lobby', {}); hud.lobby();
   }
   on_intro(S, A, P) {
-    this.game++; this.round = 0; P.game = this.game; this.board.startGame(); this.live.phase('intro', {}); const th = THEMES[(this.game - 1 + this.themeOff) % THEMES.length]; this.view.setTheme(th); this.sea.setTheme(th); S.clear(); S.bubble(null); S.setStage(this.r.pick(['farm', 'tavern', 'factory', 'arcade'])); S.curtain(0); A.rebuild(); A.setOptions(null); A.bridge(false); P.reset(); for (const p of P.list) { p.solo = false; } this.audio.bgm = 'calm'; this.view.push = 0; this.audio.play('fanfare');
+    this.game++; this.round = 0; P.game = this.game; this.board.startGame(); this.live.phase('intro', {}); const th = THEMES[(this.game - 1 + this.themeOff) % THEMES.length]; this.view.setTheme(th); this.sea.setTheme(th); S.clear(); S.bubble(null); S.setStage(this.r.pick(['farm', 'tavern', 'factory', 'arcade'])); S.curtain(0); A.rebuild(); A.setOptions(null); A.bridge(false); P.reset(); for (const p of P.list) p.wands = 0; for (const p of P.list) { p.solo = false; } this.audio.bgm = 'calm'; this.view.push = 0; this.audio.play('fanfare');
   }
   /** 读题：幕布关着，先用一句话说清楚要看什么 */
   on_rule(S, A, P, audio) {
@@ -141,7 +141,7 @@ export class Director {
     // 有队长就优先点名队长；今日第一易主除外
     const cap = this.flags.star(P.list, q.correct), cp = cap && P.map.get(cap.uid); if (cp && this.star?.kind !== 'king') this.star = { id: cp.id, kind: cap.right ? 'led' : 'sank', n: cap.n, e: cp };
     const win = P.list.filter(p => p.state === 'alive' && p.at === q.correct); for (const p of win) { p.scared = false; p.happy = true; }
-    // 幽灵：本局累计答对两题复活，答错不清零；若场上已无幸存者，答对一关即可翻盘
+    // 小云朵：本局累计答对两题复活，答错不清零；若场上已无幸存者，答对一关即可翻盘
     const right = P.list.filter(p => p.pick === q.correct), back = [], need = win.length ? 2 : 1; let rev = 0; for (const p of P.list) { if (p.state !== 'ghost') continue; if (p.choice === q.correct) { p.gs++; p.happy = true; if (p.gs >= need) { P.revive(p); rev++; back.push(p); } } } if (rev) this.audio.play('revive');
     if (win.length > 0 && win.length <= 3) { for (const p of win) p.solo = true; this.audio.play('win'); this.hud.lone(win); } this.hud.result(this.dead, win.length, rev);
     // 光荣榜：复活的单列一行，不和答对的重复

@@ -10,10 +10,10 @@ import { clamp, lerp, seg, arc, inQ, outQ, outC, outBack, outBounce, step, TAU }
 
 /** 五种礼物，一个礼物只做一件事。fx 是礼物栏里的效果小图；big 会排队，在两关之间插播，不打断答题 */
 export const GIFTS = {
-  wand: { name: '仙女棒', cost: 1, icon: 'gwand', color: 'pink', fx: 'fxlead', zh: '当队长', en: 'BE LEADER', tip: '我的头像大旗插上我选的平台，这题谁送得多旗归谁' },
+  wand: { name: '仙女棒', cost: 1, icon: 'gwand', color: 'pink', fx: 'fxlead', zh: '当队长\n变大', en: 'LEAD+GROW', tip: '每根让我变大一点；我的头像大旗插上我选的平台，这题谁送得多旗归谁' },
   mirror: { name: '魔法镜', cost: 19, icon: 'gmirror', color: 'purple', fx: 'fxcut', zh: '去错项', en: 'CUT WRONG', tip: '去掉一个错误答案' },
   battery: { name: '能量电池', cost: 99, icon: 'gbattery', color: 'cyan', fx: 'fxlife', zh: '加条命', en: '+1 LIFE', tip: '我多一条命，答错也不断连对，可累积' },
-  heart: { name: '爱的爆炸', cost: 199, icon: 'gheart', color: 'pink', fx: 'fxback', zh: '全复活\n命+3', en: 'REVIVE ALL', tip: '我多三条命，全场幽灵复活' },
+  heart: { name: '爱的爆炸', cost: 199, icon: 'gheart', color: 'pink', fx: 'fxback', zh: '全复活\n命+3', en: 'REVIVE ALL', tip: '我多三条命，全场小云朵复活' },
   airdrop: { name: '神秘空投', cost: 520, icon: 'gcrate', color: 'orange', fx: 'fxgold', zh: '必答对\n下5题', en: 'AUTO RIGHT', big: true, tip: '我变黄金巨人，自动答对 5 题，全场蹦迪' },
 };
 /** 仙女棒：一题里每送满这么多根放一次烟花 */
@@ -29,15 +29,15 @@ export class Gifts {
     const id = resolveGift(e); if (!id) return; const { players, dir, hud, audio } = this.G, n = clamp(e.repeatCount | 0 || 1, 1, 999);
     const p = players.map.get(e.uniqueId) || players.join(e.uniqueId, e.nickname, e.you); p.tagT = players.t + 5;
     const key = p.id + id, c = this.combo.get(key), k = c && players.t - c.t < 6 ? c.n + n : n; this.combo.set(key, { n: k, t: players.t });
-    hud.gift(p.name, id, k); if (id === 'wand') this.G.cutin?.head(p, n >= FULL); else this.G.cutin?.push(p.id, p.name, id, k, n); audio.play('gift', { wand: 0, mirror: 2, battery: 3 }[id] ?? 4);
-    if (GIFTS[id].big) { const q = this.queue.find(x => x.uid === p.id); if (q) q.n += n; else this.queue.push({ id, uid: p.id, name: p.name, skin: p.skin, color: p.color, n }); }
+    hud.gift(p.name, id, k, p.id); if (id === 'wand') this.G.cutin?.head(p, n >= FULL); else this.G.cutin?.push(p.id, p.name, id, k, n); audio.play('gift', { wand: 0, mirror: 2, battery: 3 }[id] ?? 4);
+    if (GIFTS[id].big) { const q = this.queue.find(x => x.uid === p.id); if (q) q.n += n; else this.queue.push({ id, uid: p.id, name: p.name, skin: p.skin, color: p.color, n }); this.wait.push({ id: 'gold', uid: p.id, n, at: this.G.t, k }); }
     else if (id === 'wand') this.wand(p, k, n);
-    else for (let i = 0; i < n; i++) this.wait.push({ id, uid: p.id });
+    else for (let i = 0; i < n; i++) this.wait.push({ id, uid: p.id, at: this.G.t, k });
   }
-  /** 处刑与揭秘期间不改场上生死，先排着 */
-  ready(id) {
-    const { dir, arena } = this.G, ph = dir.phase, left = dir.chooseDur - dir.pt; if (ph === 'judge' || ph === 'reveal' || ph === 'boot') return false;
-    if (id === 'mirror') return ph === 'choose' && dir.pt > 0.7 && !this.mirroring && this.mirrors < 2 && left > 3.2 && arena.plats.every(p => p.alive);
+  /** 能马上生效的都马上生效；处刑与揭秘期间只给还活着的人加命，其余等这题演完 */
+  ready(id, p) {
+    const { dir, arena } = this.G, ph = dir.phase, left = dir.chooseDur + (dir.hang || 0) - dir.pt; if (ph === 'boot') return false; if (ph === 'judge' || ph === 'reveal') return id === 'battery' && p?.state === 'alive' && !p.fx;
+    if (id === 'mirror') return ph === 'choose' && dir.pt > 0.7 && !this.mirroring && this.mirrors < 2 && left - (dir.hang || 0) > 2.4 && arena.plats.every(p => p.alive);
     if (id === 'heart') return !this.hearting && (ph === 'rule' || ph === 'show' || ph === 'intro' || ph === 'lobby' || (ph === 'choose' && left > 4)); return true;
   }
   /** 排队的空投合成一场：第一位登台，其他人同时生效，谁都不用多等一题 */
@@ -46,10 +46,10 @@ export class Gifts {
   anim(dur, fn, objs = [], end) { const root = this.G.view.scene; objs.forEach(o => root.add(o)); this.anims.push({ t: 0, dur, fn, end: () => { objs.forEach(o => root.remove(o)); end?.(); } }); }
   update(dt) {
     const A = this.anims; this.anims = []; for (const a of A) { a.t += dt; a.fn(Math.min(a.t, a.dur), dt); if (a.t >= a.dur) a.end(); else this.anims.push(a); }
-    if (this.wait.length) { const done = new Set(); this.wait = this.wait.filter(w => { if (done.has(w.id + w.uid) || !this.ready(w.id)) return true; done.add(w.id + w.uid); const p = this.G.players.map.get(w.uid); if (p && p.state !== 'dead') this[w.id](p); return !p ? false : p.state === 'dead'; }); }
+    if (this.wait.length) { const done = new Set(); this.wait = this.wait.filter(w => { const p = this.G.players.map.get(w.uid); if (done.has(w.id + w.uid) || !this.ready(w.id, p)) return true; done.add(w.id + w.uid); if (p && p.state !== 'dead') { this[w.id](p, w); if (this.G.t - w.at > 2) this.G.hud.gift(p.name, w.id === 'gold' ? 'airdrop' : w.id, w.k, p.id); } return !p ? false : p.state === 'dead'; }); }
   }
   /** 还没兑现的礼物，画面上要看得到 */
-  pending() { return [...this.queue, ...this.wait.filter(w => w.id !== 'battery')]; }
+  pending() { return [...this.queue, ...this.wait.filter(w => w.id !== 'battery' && w.id !== 'gold')]; }
   at(p) { return _p.set(p.pos.x, p.state === 'ghost' ? p.gy || 2 : 0, p.pos.z); }
   icon(id, s, mat = MAT.holo) { const g = GIFTS[id], m = mesh(`item:${g.icon}:${g.color}`, s, { fit: 'max', mat }); m.rotation.x = -0.35; return m; }
   boltAt(x, z, c = [0x8ff4ff, 0xffffff]) { const { sparks } = this.G; let X = x, Z = z; for (let y = 0; y < 26; y++) { X = x + (X - x) * 0.7 + fx.f(-0.6, 0.6); sparks.emit(X, y * 0.62 + 0.2, Z, c[y % 2], { s: 0.42, life: 0.34, g: 0, spin: 2 }); } sparks.burst(x, 0.6, z, c, 16, { speed: 9, s: 0.24 }); }
@@ -58,8 +58,13 @@ export class Gifts {
   wand(p, k, n) {
     const { dir, players, sparks, audio, hud } = this.G, open = ['rule', 'show', 'choose', 'replay'].includes(dir.phase), w = dir.flags.give(p.id, n, open), cols = [0xffe28a, 0xffffff, TINT[p.color][2], 0xff8fbc]; p.sparkle = Math.max(p.sparkle || 0, players.t) + 5; p.bump = 1; p.flags = dir.flags.stock(p.id); audio.play('wand', k); if ((((w - n) / FULL) | 0) < ((w / FULL) | 0)) this.fireworks();
     // 每次送都有一颗星飞向旗子（没旗就飞向自己），升级时再加一次爆闪
-    if (open) dir.lead(); hud.star(p, n, dir); if (tier(w) > tier(w - n) && w > 1) { audio.play('count', tier(w) * 3); const at = this.at(p); sparks.burst(at.x, at.y + 2, at.z, cols, 24, { speed: 10, s: 0.26 }); }
+    if (open) dir.lead(); hud.star(p, n, dir); this.grow(p, n); if (tier(w) > tier(w - n) && w > 1) { audio.play('count', tier(w) * 3); const at = this.at(p); sparks.burst(at.x, at.y + 2, at.z, cols, 24, { speed: 10, s: 0.26 }); }
     this.anim(1.1, (t, dt) => { const o = this.at(p), a = t * 9; if (Math.random() < dt * 40) sparks.emit(o.x + Math.cos(a) * 1.1, o.y + 1.6 + Math.sin(t * 6) * 0.6, o.z + Math.sin(a) * 0.8 + 0.4, fx.pick(cols), { s: 0.17, life: 0.6, g: -5, v: [fx.f(-2, 2), fx.f(0, 3), fx.f(-2, 2)] }); });
+  }
+  /** 每根当场变大一截，像素式闪跳；满 10 根落地震一下 */
+  grow(p, n) {
+    const { players, audio, view } = this.G, w0 = p.wands || 0; p.wands = w0 + n; if (p.state === 'dead' || w0 >= 10) return; const from = p.size || 1, full = p.wands >= 10; audio.play('grow'); if (w0 === 0 || full) players.toFront(p); if (w0 === 0 && p.state === 'alive' && p.at >= 0 && !p.box && !p.fx) p.path = [players.slot(p)];
+    this.anim(full ? 0.8 : 0.45, t => { p.grow = Math.floor(t * 13) % 2; p.size = p.grow ? players.sizeOf(p) * 1.12 : from; }, [], () => { p.grow = null; if (full) { view.shake = Math.max(view.shake, 0.4); audio.play('stomp'); this.ring(p.pos.x, p.pos.z, 0xff8fbc); players.quake(p, 4.5); } });
   }
   fireworks() {
     const { sparks, audio, players } = this.G; players.list.forEach(p => (p.bump = 1));
@@ -87,9 +92,9 @@ export class Gifts {
     const { players, sparks, audio, view } = this.G, m = this.icon('battery', 2.4); let on = false; const o0 = this.at(p).clone();
     this.anim(1.5, (t, dt) => {
       const o = this.at(p); if (t < 0.7) { const a = t * 12, r = 2.4 * (1 - t / 0.7) + 0.4; m.position.set(o.x + Math.cos(a) * r, o.y + 3.2 - t, o.z + Math.sin(a) * r); m.rotation.y = a; if (Math.random() < dt * 60) sparks.emit(m.position.x, m.position.y, m.position.z, 0x8ff4ff, { s: 0.16, life: 0.35, g: 0, v: [fx.f(-3, 3), fx.f(-3, 3), fx.f(-3, 3)] }); }
-      if (t >= 0.7 && !on) { on = true; m.visible = false; if (p.state === 'ghost') players.reviveCenter(p); else p.shield = (p.shield || 0) + 1; // 幽灵当场用掉这条命，活人存着
+      if (t >= 0.7 && !on) { on = true; m.visible = false; if (p.state === 'dead') { this.wait.push({ id: 'battery', uid: p.id, at: this.G.t, k: 1 }); return; } if (p.state === 'ghost') this.back(p); else p.shield = (p.shield || 0) + 1; // 小云朵当场用掉这条命，活人存着
         p.shieldT = players.t; const q = this.at(p); this.boltAt(q.x, q.z); audio.play('zap'); view.shake = Math.max(view.shake, 0.5); view.flash = Math.max(view.flash, 0.12); this.ring(q.x, q.z, 0x6fe9ff, 5); players.quake(p, 3); }
-    }, [m], () => players.toFront(p)); void o0;
+    }, [m], () => { if (!['judge', 'reveal'].includes(this.G.dir.phase)) players.toFront(p); }); void o0;
   }
   // ———————— 199 钻 爱的爆炸 ————————
   heart(p) {
@@ -100,10 +105,22 @@ export class Gifts {
       h.position.set(0, lerp(26, 6.5, outBounce(seg(t, 0, 0.7))), 0); h.scale.setScalar(6 * (1 + Math.max(0, beat) * 0.14 + 0.16 * Math.max(0, Math.sin((t - 0.7) / 0.38 * Math.PI))) * (t > 1.7 ? 1 + (t - 1.7) * 3 : 1)); h.rotation.y = Math.sin(t * 2) * 0.2;
       if (t > 1.95 && !boom) {
         boom = true; h.visible = false; audio.play('love'); view.flash = 0.4; view.shake = 0.9; for (let k = 0; k < 4; k++) sparks.burst(0, 6, 0, [0xff6fae, 0xffb9d6, 0xff4d6d, 0xffffff], 36, { speed: 20, s: 0.36, g: -9, drag: 1, life: 1.5 }); this.ring(0, 0, 0xff6fae, 13, 60);
-        const gs = players.list.filter(q => q.state === 'ghost'); gs.forEach((q, i) => players.reviveCenter(q, i / Math.max(1, gs.length) * 0.7)); if (gs.length) { audio.play('revive'); hud.heal(gs.length); } players.list.forEach(q => { q.bump = 1.8; q.loveT = players.t + 4; }); p.shield = (p.shield || 0) + 3; p.shieldT = players.t + 0.9; p.tagT = players.t + 6; if (!p.fx) players.toFront(p);
+        const gs = players.list.filter(q => q.state === 'ghost'); gs.forEach((q, i) => this.back(q, i / Math.max(1, gs.length) * 0.7)); if (gs.length) { audio.play('revive'); hud.heal(gs.length); } players.list.forEach(q => { q.bump = 1.8; q.loveT = players.t + 4; }); p.shield = (p.shield || 0) + 3; p.shieldT = players.t + 0.9; p.tagT = players.t + 6; if (!p.fx) players.toFront(p);
       }
       if (boom) { const u = t - 1.95; mini.forEach(m => { const { a, r, h } = m.userData, k = outQ(clamp(u / 1.5)); m.visible = u < 1.9; m.position.set(Math.cos(a) * r * k, 5 + arc(clamp(u / 1.6)) * h - u * 2, Math.sin(a) * r * 0.6 * k); m.scale.setScalar(1.5 * outBack(clamp(u / 0.2)) * (1 - seg(u, 1.5, 1.9)) + 0.001); m.rotation.set(-0.35, Math.sin(u * 5 + a) * 0.6, Math.sin(u * 4 + a) * 0.3); }); }
     }, [h, ...mini], () => { this.hearting = false; });
+  }
+  /** 礼物复活：抢答时保留他这题已选的答案 */
+  back(p, delay = 0) { const { dir, players } = this.G; players.reviveKeep(p, dir.phase === 'choose' || dir.phase === 'replay' ? dir.boxMode : null, delay); }
+  // ———————— 520 钻 神秘空投 ————————
+  /** 必答对 5 题和黄金巨人当场生效，登台庆祝放在下一题之前 */
+  gold(p, w) {
+    const { players, audio, view, debris } = this.G; if (p.state === 'ghost') this.back(p); p.goldLeft = (p.goldLeft || 0) + 5 * w.n; p.pass = (p.pass || 0) + 5 * w.n; p.passT = players.t; p.bump = 2; p.tagT = players.t + 4; audio.play('jackpot'); view.shake = Math.max(view.shake, 0.5); this.ring(p.pos.x, p.pos.z, 0xffc933, 12, 50); this.boltAt(p.pos.x, p.pos.z, [0xffc933, 0xffffff]); debris.burst(p.pos.x, 2, p.pos.z, [0xffc933, 0xffe28a], 30, { speed: 9, s: 0.3, life: 1.4 });
+  }
+  /** 礼物条副标题：已经生效，还是要等 */
+  status(id, uid, en) {
+    const dir = this.G.dir, k = id === 'airdrop' ? 'gold' : id, q = this.wait.some(w => w.id === k && w.uid === uid); if (!q) return id === 'airdrop' && this.queue.some(x => x.uid === uid) ? [en ? 'ON NOW · SHOW SOON' : '已生效，稍后登台', 'ok'] : [en ? 'ACTIVE NOW' : '已生效', 'ok'];
+    if (id === 'mirror' && ['rule', 'show'].includes(dir.phase)) return [en ? 'ON WHEN A-D OPENS' : '抢答时生效', 'need']; if (id === 'battery' || id === 'airdrop') return [en ? 'ON AFTER THIS ONE' : '本题结束就生效', 'need']; return [en ? 'ON NEXT QUESTION' : '下题生效', 'need'];
   }
   // ———————— 插播专场 ————————
   begin(e) {
@@ -143,7 +160,7 @@ export class Gifts {
     once('land', L, () => { audio.play('smash'); view.shake = 1; this.ring(0, DZ, 0xffe28a, 10, 50); debris.burst(0, 0.4, DZ, [0xe9e2f2, 0xa9adc9, 0xffffff], 34, { speed: 10, s: 0.38, spread: 2 }); players.list.forEach(p => (p.bump = 1.8)); }); [3.35, 3.95, 4.5].forEach((s, i) => once('k' + i, s, () => { audio.play('knock', i); view.shake = 0.25 + i * 0.2; sparks.burst(0, 4.6, DZ, [0xffe28a, 0xffffff], 10 + i * 8, { speed: 6 + i * 2, s: 0.22 }); }));
     once('open', X, () => {
       audio.play('jackpot'); view.flash = 0.55; view.shake = 1.1; this.cr.visible = false; debris.burst(0, 2.4, DZ, [0x7d5ae0, 0xe2373f, 0xffc933], 90, { speed: 16, s: 0.52, spread: 2.2, life: 2 }); this.ring(0, DZ, 0xffc933, 15, 70);
-      const e = this.show; for (const g of e.all) { const p = players.map.get(g.uid); if (!p) continue; players.reviveCenter(p); if (g.uid === e.uid) p.pos.set(0, 0, DZ); p.path = []; p.goldLeft = (p.goldLeft || 0) + 5 * g.n; p.pass = (p.pass || 0) + 5 * g.n; p.passT = players.t; p.crown = true; p.tagT = players.t + 9; p.fx = null; p.bump = 2.4; p.size = 0.5; }
+      const e = this.show; for (const g of e.all) { const p = players.map.get(g.uid); if (!p) continue; players.reviveCenter(p); if (g.uid === e.uid) p.pos.set(0, 0, DZ); p.path = []; p.passT = players.t; p.crown = true; p.tagT = players.t + 9; p.fx = null; p.bump = 2.4; p.size = 0.5; }
       players.list.forEach(q => { if (q.id !== e.uid) q.bump = 1.4; });
       players.scatter = 0; players.dance = true; arena.party = true; audio.bgm = 'party'; this.partyInit(this.G.theatre, e); this.G.theatre.curtain(1);
     });

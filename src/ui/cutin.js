@@ -56,7 +56,7 @@ const tick = (x, y, s) => c => { c.moveTo(x - s, y); c.lineTo(x - s * 0.25, y + 
 // 角色在原点，+x 朝向大字；色带在 x 处的中线高度是 -x/6 ————————
 const WHITE = '#f4f4ff', RED = '#ff4d4f', bandY = x => -x * SL;
 const ghost = (p, sad) => {
-  p.shape(g => { g.moveTo(-66, 84); g.lineTo(-66, -20); g.bezierCurveTo(-66, -112, 66, -112, 66, -20); g.lineTo(66, 84); g.quadraticCurveTo(44, 52, 22, 82); g.quadraticCurveTo(0, 52, -22, 82); g.quadraticCurveTo(-44, 52, -66, 84); }, '#c9f3ff', 11);
+  p.shape(g => { g.moveTo(-64, 74); g.bezierCurveTo(-126, 74, -122, -8, -74, -12); g.bezierCurveTo(-70, -88, 22, -100, 40, -42); g.bezierCurveTo(112, -48, 126, 74, 64, 74); g.closePath(); }, '#c9f3ff', 11);
   for (const m of [-1, 1]) p.fill(g => g.ellipse(26 * m, -22, 12, 18, 0, 0, TAU), INK); p.line(g => { g.moveTo(-18, sad ? 32 : 18); g.quadraticCurveTo(0, sad ? 8 : 40, 18, sad ? 32 : 18); }, 9);
 };
 const chick = (p, q, i) => {
@@ -85,16 +85,16 @@ const ACT = {
     }));
     if (after > 0.62) for (let i = 0; i < 4; i++) { const u = after - 0.62; p.at(hx + 130 + i * 34 + u * 90, hy - 20 - i * 20, 0, 1, 1, () => p.ball(0, 0, 16 + i * 7, '#ffffff', 10)); }
   },
-  /** 多一条命：死神全力一刀砍在水豚头上，镰刀断了，水豚连眼皮都没抬 */
+  /** 多一条命：熊猫抡平底锅砸在水豚头上，锅飞了，水豚连眼皮都没抬 */
   battery(p, { t, q, after, hitT, n, no }) {
     const on = after > 0, swing = inQ(seg(t, hitT - 0.14, hitT)), ang = on ? -0.52 + 0.3 * Math.exp(-after * 7) * Math.sin(after * 50) : lerp(0.75 + Math.sin(q * 20) * 0.06, -0.52, swing), jit = on ? Math.sin(t * 80) * 8 * Math.exp(-after * 2.4) : 0, top = -118;
     p.sticker(() => p.at(196 + jit, -26 + (on ? 0 : -20 * seg(t, 0.25, 0.5) * (1 - swing)), on ? 0.12 : 0.04, 1, 1, () => {
-      p.shape(g => { g.moveTo(-104, 236); g.quadraticCurveTo(-116, 40, -96, -40); g.quadraticCurveTo(-80, -176, 40, -206); g.quadraticCurveTo(20, -170, 78, -110); g.quadraticCurveTo(112, 20, 116, 236); for (let i = 0; i < 4; i++) g.lineTo(88 - i * 55, i % 2 ? 236 : 204); g.closePath(); }, '#4a3d86', 14);
-      p.shape(g => { g.ellipse(-12, -64, 72, 80, 0, 0, TAU); }, '#231a45', 0); p.shape(g => { g.moveTo(-70, -84); g.bezierCurveTo(-70, -150, 46, -150, 46, -84); g.quadraticCurveTo(46, -44, 22, -36); g.lineTo(22, -18); g.lineTo(-46, -18); g.lineTo(-46, -36); g.quadraticCurveTo(-70, -44, -70, -84); }, WHITE, 11);
-      if (on) { p.eye(-40, -78, 28, -0.6, 0.5, 0.26); p.eye(18, -78, 28, -0.6, 0.5, 0.26); p.ball(-12, 12, 24, WHITE, 11, 34); p.fill(g => g.ellipse(-12, 8, 12, 20, 0, 0, TAU), INK); for (let i = 0; i < 2; i++) p.fill(g => g.ellipse(64 + i * 26, -120 + ((q * 160 + i * 40) % 80), 10, 17, 0, 0, TAU), '#58b7ff'); } else { for (const m of [-1, 1]) { p.fill(g => g.ellipse(-12 + 28 * m, -78, 20, 24, 0, 0, TAU), INK); p.fill(g => g.arc(-16 + 28 * m, -74, 8, 0, TAU), '#ff3040'); } p.line(g => { for (let i = -1; i < 2; i++) { g.moveTo(-12 + i * 18, -36); g.lineTo(-12 + i * 18, -20); } }, 8); }
+      const dk = '#231a45'; for (const m of [-1, 1]) p.ball(-12 + 62 * m, -148, 30, dk, 11); p.shape(g => g.ellipse(-4, 130, 108, 118, 0, 0, TAU), WHITE, 13); p.shape(g => g.ellipse(0, 62, 104, 48, 0, 0, TAU), dk, 11); p.shape(g => g.ellipse(-12, -66, 94, 84, 0, 0, TAU), WHITE, 13);
+      for (const m of [-1, 1]) { p.fill(g => g.ellipse(-12 + 38 * m, -66, 28, 34, 0.4 * m, 0, TAU), dk); p.eye(-12 + 36 * m, -70, on ? 24 : 17, on ? -0.5 : -0.3, on ? 0.4 : 0.2, on ? 0.3 : 0.5); p.fill(g => g.ellipse(-12 + 66 * m, -32, 13, 8, 0, 0, TAU), '#ff8fbc'); }
+      p.fill(g => g.ellipse(-12, -40, 13, 9, 0, 0, TAU), dk); if (on) { p.ball(-12, -10, 14, '#ff6f91', 9, 18); for (let i = 0; i < 2; i++) p.fill(g => g.ellipse(84 + i * 24, -120 + ((q * 160 + i * 40) % 80), 10, 17, 0, 0, TAU), '#58b7ff'); } else p.line(g => { g.moveTo(-32, -22); g.quadraticCurveTo(-12, -2, 8, -22); }, 9);
     }));
-    const blade = () => p.shape(g => { g.moveTo(14, -20); g.quadraticCurveTo(-70, -78, -170, 34); g.quadraticCurveTo(-76, -14, 14, 22); g.closePath(); }, '#d9deea', 12);
-    p.sticker(() => p.at(176 + jit, 40, ang, 1, 1, () => { p.limb([0, 120, 6, 0, 0, on ? -120 : -196], 18, '#8c5a2c'); if (on) p.poly([[-16, -118], [-8, -146], [2, -126], [14, -150], [16, -116]], '#8c5a2c', 9); else p.at(0, -190, 0, 1, 1, blade); p.ball(0, 10, 25, WHITE, 11); }));
+    const pan = () => { p.ball(0, 0, 66, '#46508a', 12); p.fill(g => g.ellipse(0, 0, 44, 44, 0, 0, TAU), '#9aa3cf'); p.fill(g => g.ellipse(-14, -16, 12, 8, -0.6, 0, TAU), WHITE); };
+    p.sticker(() => p.at(176 + jit, 40, ang, 1, 1, () => { p.limb([0, 120, 6, 0, 0, on ? -96 : -140], 20, '#8c5a2c'); if (!on) p.at(0, -190, 0, 1, 1, pan); p.ball(0, 10, 27, '#231a45', 11); }));
     p.sticker(() => p.at(-62, 40, 0, on ? 1 + 0.08 * Math.exp(-after * 12) : 1, 1, () => p.at(0, 0, 0, 1, 1, () => {
       const fur = '#b9793f'; for (const x of [-84, 84]) p.shape(g => g.roundRect(x - 34, 150, 68, 52, 18), '#8f5a30', 12); p.shape(g => g.roundRect(-150, -10, 300, 196, 84), fur, 14); for (const m of [-1, 1]) p.ball(74 * m, -120, 25, '#8f5a30', 12);
       p.shape(g => g.roundRect(-116, -130, 232, 196, 74), fur, 14); p.shape(g => g.roundRect(-74, -34, 148, 88, 40), '#8f5a30', 11); for (const m of [-1, 1]) { p.fill(g => g.ellipse(24 * m, -8, 10, 13, 0, 0, TAU), INK); p.ball(70 * m, -62, 24, '#ffffff', 10); p.fill(g => g.arc(70 * m, -54, 12, 0, TAU), INK); p.shape(g => { g.moveTo(70 * m - 30, -58); g.lineTo(70 * m - 30, -92); g.lineTo(70 * m + 30, -92); g.lineTo(70 * m + 30, -58); g.closePath(); }, fur, 0); p.line(g => { g.moveTo(70 * m - 28, -58); g.lineTo(70 * m + 28, -58); }, 11); }
@@ -103,9 +103,9 @@ const ACT = {
       const by = top - 46, k = no % 3; if (k === 0) { p.ball(0, by, 40, '#ff9b2f', 12); p.poly([[2, by - 38], [36, by - 66], [40, by - 38]], '#4fc34f', 9); } else if (k === 1) { p.ball(-6, by + 12, 44, '#ffe03a', 11, 30); p.ball(20, by - 28, 27, '#ffe03a', 11); p.poly([[40, by - 32], [70, by - 22], [40, by - 14]], '#ff7a1f', 9); p.fill(g => g.arc(26, by - 34, 7, 0, TAU), INK); } else { p.ball(46, by + 4, 20, WHITE, 11); p.shape(g => { g.moveTo(-46, by - 26); g.lineTo(46, by - 26); g.quadraticCurveTo(42, by + 40, 0, by + 40); g.quadraticCurveTo(-42, by + 40, -46, by - 26); }, WHITE, 12); p.fill(g => g.rect(-36, by - 20, 72, 12), '#4fc34f'); }
       for (let i = 0; on && i < Math.min(3, n); i++) { const a = after - 0.4 - i * 0.12; if (a > 0) halo(p, by - 92 - i * 34 - 90 * (1 - outBounce(clamp(a / 0.35))), outBack(clamp(a / 0.12))); }
     })));
-    if (on) { if (after < 0.2) { const z = outBack(clamp(after / 0.08)); p.at(-10, -150, after * 5, z, z, () => { p.poly(star(9, 130, 62), '#ffe03a', 12); p.poly(star(9, 66, 32), '#ffffff', 0); }); } if (after < 1.1) p.sticker(() => p.at(-10 + after * 330, -190 - 620 * after + 900 * after * after, after * 15, 0.9, 0.9, blade)); }
+    if (on) { if (after < 0.2) { const z = outBack(clamp(after / 0.08)); p.at(-10, -150, after * 5, z, z, () => { p.poly(star(9, 130, 62), '#ffe03a', 12); p.poly(star(9, 66, 32), '#ffffff', 0); }); } if (after < 1.1) p.sticker(() => p.at(-10 + after * 330, -190 - 620 * after + 900 * after * after, after * 15, 0.9, 0.9, pan)); }
   },
-  /** 全员复活：独角兽憋到满脸通红，一个彩虹屁把愁眉苦脸的幽灵喷成蹦跳小鸡 */
+  /** 全员复活：独角兽憋到满脸通红，一个彩虹屁把愁眉苦脸的小云朵喷成蹦跳小鸡 */
   heart(p, { t, q, after, hitT }) {
     const on = after > 0, g0 = inQ(seg(t, 0.35, hitT)), RB = ['#ff4d4f', '#ff9b2f', '#ffe03a', '#4fc34f', '#58b7ff', '#b77cff'], jx = on ? -46 * Math.exp(-after * 4) : Math.sin(t * 80) * 10 * g0;
     if (on) { const x1 = 120 + 980 * outC(clamp(after / 0.22)), x0 = 120 + 980 * inQ(seg(after, 0.7, 1.05)); if (x1 > x0) RB.forEach((col, i) => { const hw = x => 15 + 17 * seg(x, 120, 420), y = x => 44 + bandY(x - 60) + (i - 2.5) * hw(x) * 2 + Math.sin(x / 60 - t * 30) * 10, pts = []; for (let x = x0; x <= x1; x += 28) pts.push(x); p.poly([...pts.map(x => [x, y(x) - hw(x) - 2]), ...pts.reverse().map(x => [x, y(x) + hw(x) + 2])], col, 0); }); }
@@ -199,14 +199,14 @@ export class Cutin {
     const w = this.q.find(x => x.key === key); if (w) { w.n = n; w.gain += gain; return; } this.q.push({ key, id, name, n, gain, at: now, rank: RANK.indexOf(id) });
   }
   update(dt) {
-    this.t += dt; this.heads = this.heads.filter(h => { h.t += dt; if (h.t < MDUR && h.p.state !== 'dead') return true; h.e.remove(); return false; }); const a = this.cur; if (a) { const h = a.t < a.hitT; a.y = damp(a.y, this.zone(), 14, dt); a.t += dt * a.rate; if (h && a.t >= a.hitT) this.G.audio.play(a.cfg.sfx, 1); if (a.t >= a.dur) this.cur = null; }
-    if (this.cur || !this.q.length || this.G.hud.sp || (this.G.dir.phase === 'podium' && this.G.dir.pt > 0.5)) return; // 点名和局末榜单期间先等着
+    this.t += dt; this.heads = this.heads.filter(h => { h.t += dt; if (h.t < MDUR && h.p.state !== 'dead') return true; h.e.remove(); return false; }); const a = this.cur; if (a) { const h = a.t < a.hitT; a.y = damp(a.y, this.zone(), 14, dt); a.t += dt * a.rate; if (h && a.t >= a.hitT) this.G.audio.play(a.cfg.sfx, 1); if (this.q.length && a.id !== 'king' && a.t > a.hitT + 0.45 && a.t < a.dur - 0.2) a.t = a.dur - 0.2; /* 后面有人送礼：命中后马上让位 */ if (a.t >= a.dur) this.cur = null; }
+    if (this.cur || !this.q.length) return; if (this.q.every(x => x.id === 'king')) { if (this.G.hud.sp || (this.G.dir.phase === 'podium' && this.G.dir.pt > 0.5)) return; } else if (this.G.hud.sp) this.G.hud.spot(null); // 礼物动画立刻播，点名横幅给它让位
     // 便宜礼物排太久就不播了（3D 效果和横幅已经给过反馈），贵的一定会播，先播贵的
     this.q = this.q.filter(x => this.t - x.at < [12, 1e9, 1e9, 1e9, 20][x.rank]); if (!this.q.length) return; this.q.sort((x, y) => y.rank - x.rank || x.at - y.at);
-    const x = this.q.shift(), cfg = CUTS[x.id], dur = cfg.dur, rate = Math.min(1 + this.q.length * 0.15, 1.6, Math.max(1, dur)); this.no++; this.cur = { ...x, cfg, dur, rate, hitT: dur * cfg.hit, t: 0, s: this.no % 2 ? 1 : -1, y: this.zone(), bump: -9 };
+    const x = this.q.shift(), cfg = CUTS[x.id], dur = cfg.dur, rate = Math.min(1 + this.q.length * 0.2, 1.8); this.no++; this.cur = { ...x, cfg, dur, rate, hitT: dur * cfg.hit, t: 0, s: this.no % 2 ? 1 : -1, y: this.zone(), bump: -9 };
   }
   /** 演题时待在下方平台区，抢台和处刑时待在幕布前，两头都不挡关键信息 */
-  zone() { /* 大厅的说明挂在幕布上，动画走下方 */ return ['choose', 'judge', 'reset', 'special'].includes(this.G.dir.phase) ? 0.322 : 0.63; }
+  zone() { /* 大厅的说明挂在幕布上，动画走下方 */ return ['choose', 'judge', 'reset', 'special', 'podium'].includes(this.G.dir.phase) ? 0.322 : 0.63; }
   draw() {
     this.drawHeads(); const a = this.cur; if (this.cv.hidden !== !a) this.cv.hidden = !a; if (!a) { this.last = ''; return; }
     const V = this.G.view, u = V.w / PW, k = Math.max(2, Math.min(8, Math.ceil(u * Math.min(devicePixelRatio || 1, 2)))); this.cv.style.transform = `translateY(${(Math.round((a.y * V.h / u) - PH / 2) * u).toFixed(1)}px)`;

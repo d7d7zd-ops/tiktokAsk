@@ -4,7 +4,7 @@ import { clamp } from '../core/ease.js';
 /**
  * 头顶的头像牌，全部画在一张画布上。平台上要一眼看清答案，所以宁少勿多：
  *   ≤20 人：活着的人常驻头像    更多：只给最近发弹幕或送礼的 3 个人，几秒后消失
- * 名字只给“你”（主播自己试玩）。幽灵平时没有头像。答案牌和队长旗是禁区，头像挡住时往下让。最新发弹幕的人（sure）一定画出来。
+ * 名字只给“你”（主播自己试玩）。小云朵平时没有头像。答案牌和队长旗是禁区，头像挡住时往下让。最新发弹幕的人（sure）一定画出来。
  */
 export const FEW = 20, CALLS = 3; const TOP = 0.46, SPAN = 0.46, RIM = ['#2a2140', '#ffc53d', '#dbe5f7', '#e0905a'];
 const over = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));

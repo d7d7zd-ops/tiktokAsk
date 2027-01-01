@@ -51,7 +51,7 @@ export function insertDir(cells) {
 }
 const randQ = r => { const a = [r.f(-1, 1), r.f(-1, 1), r.f(-1, 1), r.f(-1, 1)], l = Math.hypot(...a) || 1; return a.map(v => +(v / l).toFixed(3)); };
 
-const JELLY = ['heart', 'star', 'gem', 'fish', 'duck', 'ghost', 'apple', 'mushroom', 'strawberry', 'pear'];
+const JELLY = ['heart', 'star', 'gem', 'fish', 'duck', 'puff', 'apple', 'mushroom', 'strawberry', 'pear'];
 
 // ———————— 动物赛跑 ————————
 /** 跑道长 1，起跑在 RUN0 秒。ev: sleep 睡着不再动 / tired 累了速度剩三成 / banana 滑倒停一会儿再按原速 / chili 吃辣椒提速 */
@@ -121,11 +121,11 @@ export const GEN = {
     const layers = n === 3 ? r.pick([[1, 2], [1, 1, 1]]) : n === 4 ? r.pick([[1, 2, 1], [2, 2]]) : r.pick([[2, 2, 1], [1, 2, 2]]);
     const stack = []; let i = 0; layers.forEach((c, y) => { for (let k = 0; k < c; k++) stack.push({ sp: sp[i++], y, k, c, flip: r.sign(), j: r.f(-0.15, 0.15) }); });
     const base = { set: 'tavern', dur: 6.8, hold: 'stay', data: { stack, layers } };
-    if (r.chance(0.3)) { const ref = `item:ghost:${r.pick(COLORS)}`; return { ...base, ask: [ref, 'x', '?'], ...numbers(r, n, r.pick([1, 2, n + 2]), ref) }; }
+    if (r.chance(0.3)) { const ref = `item:puff:${r.pick(COLORS)}`; return { ...base, ask: [ref, 'x', '?'], ...numbers(r, n, r.pick([1, 2, n + 2]), ref) }; }
     const refs = a => ({ k: 'set', refs: a.map(s => 'cre:' + s) }), swap = a => { const b = a.slice(), k = r.i(0, b.length - 1); b[k] = r.pick(STACKERS.filter(s => s !== b[k])); return b; };
     const right = refs(sp), ids = new Set([optionId(right)]), alt = [];
     while (alt.length < 3) { const q = refs(alt.length === 1 && n > 3 ? swap(sp).slice(1) : swap(sp)), id = optionId(q); if (!ids.has(id)) { ids.add(id); alt.push(q); } }
-    return { ...base, ask: ['item:ghost:purple', '=', '?'], right, decoy: alt[0], others: alt.slice(1) };
+    return { ...base, ask: ['item:puff:purple', '=', '?'], right, decoy: alt[0], others: alt.slice(1) };
   },
   // —— 三、物理连锁与轨迹预判 ——
   pinball(r) {

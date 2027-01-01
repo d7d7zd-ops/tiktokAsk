@@ -71,27 +71,26 @@ const CROWN = {
   },
 };
 const crownGeo = n => () => { const v = new Vox(); CROWN[n](v); return v.geo({ s: S, anchor: [0, 0, 0] }); };
-const ghostGeo = () => {
-  const v = new Vox(), c = 0xe9f6ff;
-  v.box(-4, 3, -4, 8, 9, 8, c).box(-3, 12, -3, 6, 1, 6, c).cut(-4, 3, -4, 1, 9, 1).cut(3, 3, -4, 1, 9, 1).cut(-4, 3, 3, 1, 9, 1).cut(3, 3, 3, 1, 9, 1);
-  for (let x = -4; x < 4; x++) for (let z = -4; z < 4; z++) if (((x >> 1) + (z >> 1)) & 1) v.del(x, 3, z).del(x, 4, z);
-  for (const x of [-3, 1]) v.box(x, 7, 3, 2, 3, 1, 0x2a2140);
-  v.box(-1, 5, 3, 2, 1, 1, 0x2a2140);
+/** 被淘汰的人：一朵笑脸小云 */
+const cloudGeo = () => {
+  const v = new Vox(), c = 0xffffff, k = 0x3a4a7a;
+  v.box(-5, 4, -3, 10, 5, 6, c).box(-6, 5, -2, 12, 3, 4, c).box(-4, 9, -2, 4, 2, 4, c).box(-1, 9, -3, 5, 3, 5, c).box(0, 12, -2, 3, 1, 3, c).box(-4, 3, -2, 3, 1, 4, c).box(1, 3, -2, 3, 1, 4, c);
+  for (const x of [-3, 2]) v.box(x, 6, 2, 1, 2, 1, k); v.box(-1, 5, 2, 2, 1, 1, k).set(-2, 6, 2, k).set(1, 6, 2, k).set(-4, 5, 2, 0xff9ab8).set(3, 5, 2, 0xff9ab8);
   return v.geo({ s: S, anchor: [0, 0, 0], ao: 0.05 });
 };
 
 /** 实例化人群：每种造型一个 draw call，四肢动作在顶点着色器内完成 */
 export class Crowd {
   constructor(scene, cap = 220) {
-    const all = cap * 5; // 幽灵、纸箱、标记不分造型，单独给足数量
+    const all = cap * 5; // 小云朵、纸箱、标记不分造型，单独给足数量
     const mat = makeVox({ crowd: true, roughness: 0.55 }), dep = crowdDepthMaterial();
     this.b = {};
     for (const n of SKINS) this.b[n] = new Batch(scene, geoCached('sk' + n, () => SKIN[n]().geo({ s: S, anchor: [0, 0, 0], jitter: 0.03 })), mat, cap, dep);
     this.box = new Batch(scene, geoCached('carton', boxGeo), mat, all, dep);
     this.crown = [1, 2, 3].map(n => new Batch(scene, geoCached('crownW' + n, crownGeo(n)), mat, 8, dep));
-    const gm = makeVox({ crowd: true, transparent: true, opacity: 0.3, depthWrite: false, roughness: 0.3 });
-    gm.userData.u.uAdd.value.setRGB(0.1, 0.22, 0.34);
-    this.ghost = new Batch(scene, geoCached('ghostW', ghostGeo), gm, all, null, false);
+    const gm = makeVox({ crowd: true, transparent: true, opacity: 0.28, depthWrite: false, roughness: 0.3 });
+    gm.userData.u.uAdd.value.setRGB(0.05, 0.14, 0.24);
+    this.ghost = new Batch(scene, geoCached('cloudW', cloudGeo), gm, all, null, false);
     this.ghost.mesh.renderOrder = 5;
     const sm = makeVox({ crowd: true, transparent: true, opacity: 0.2, depthWrite: false, roughness: 0.1 }); sm.userData.u.uAdd.value.setRGB(0.02, 0.16, 0.24);
     this.shield = new Batch(scene, geoCached('shieldW', () => { const v = new Vox(); v.ball(-0.5, 7.5, -0.5, 8.2, 9.2, 8.2, 0x7fefff); for (const q of [...v.m.values()]) if (v.has(q.x + 1, q.y, q.z) && v.has(q.x - 1, q.y, q.z) && v.has(q.x, q.y + 1, q.z) && v.has(q.x, q.y - 1, q.z) && v.has(q.x, q.y, q.z + 1) && v.has(q.x, q.y, q.z - 1)) q.in = 1; return v.geo({ s: S, anchor: [0, 0, 0], ao: 0 }); }), sm, all, null, false); this.shield.mesh.renderOrder = 6;

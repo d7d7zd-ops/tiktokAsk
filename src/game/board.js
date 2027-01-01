@@ -1,5 +1,5 @@
 /** 排行榜：本局榜（每局清零）+ 今日榜（存在开播电脑上，刷新不丢）。
- *  只看本人选的答案：靠命保下来、空投自动答对的题都不给分，但能保住连对。活着答对才有分，幽灵答对只累计连对和复活进度。 */
+ *  只看本人选的答案：靠命保下来、空投自动答对的题都不给分，但能保住连对。活着答对才有分，小云朵答对只累计连对和复活进度。 */
 const KEY = 'voxelwatch.board.v1', KEEP = 6 * 3600e3, MAX = 3000;
 /** used 为开抢后多少秒最后一次改选，dur 为抢答时长；streak 是算上这一题的连对数 */
 export const points = (used, dur, streak) => 100 + Math.round(50 * Math.max(0, 1 - used / dur)) + Math.min(100, 20 * Math.max(0, streak - 1));
@@ -11,7 +11,7 @@ export class Board {
   load() {
     try {
       const d = JSON.parse(this.store?.getItem(KEY) || 'null'); if (!d) return; const day = x => new Date(x).toDateString(); if (day(d.at) !== day(this.now()) && this.now() - d.at > KEEP) return;
-      for (const [id, name, skin, color, s, right, time] of d.list) this.map.set(id, { id, name, skin, color, day: s, game: 0, streak: 0, right, time }); this.king = this.map.has(d.king) ? d.king : null; this.asked = d.asked || 0;
+      for (const [id, name, skin, color, s, right, time] of d.list) this.map.set(id, { id, name, skin: skin === 'skeleton' ? 'fox' : skin, color, day: s, game: 0, streak: 0, right, time }); this.king = this.map.has(d.king) ? d.king : null; this.asked = d.asked || 0;
     } catch { /* 存储不可用或内容损坏时，从空榜开始 */ }
   }
   save() { if (!this.store) return; try { this.store.setItem(KEY, JSON.stringify({ at: this.now(), king: this.king, asked: this.asked, list: this.top('day', MAX).map(e => [e.id, e.name, e.skin, e.color, e.day, e.right, Math.round(e.time)]) })); } catch { /* 存不下就只留在内存 */ } }
