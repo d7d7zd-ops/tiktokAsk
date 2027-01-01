@@ -46,3 +46,8 @@ export class Board {
   /** 局末爬升动画的数据：今日前 n 名，附开局时的名次和分数 */
   climb(n = 5) { return this.top('day', n).map((e, i) => { const s = this.snap.get(e.id); return { id: e.id, name: e.name, skin: e.skin, color: e.color, rank: i + 1, was: s?.rank ?? null, from: s?.day ?? 0, to: e.day }; }); }
 }
+
+/** 光荣榜挑人：最久没上过榜的优先，同样久的答得快的优先。seen 记每人上次上榜是第几题，会被更新 */
+export function faces(list, seen, now, n = 7) {
+  const out = list.slice().sort((a, b) => (seen.get(a.id) ?? -1) - (seen.get(b.id) ?? -1) || (a.used || 0) - (b.used || 0)).slice(0, n); for (const p of out) seen.set(p.id, now); return out.map(p => ({ id: p.id, name: p.name }));
+}

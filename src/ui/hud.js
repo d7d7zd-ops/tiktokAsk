@@ -34,7 +34,7 @@ export class Hud {
   phase(p, d) {
     if (p !== 'rule') { this.db?.remove(); this.db = null; } if (p !== 'lobby') { this.lo?.remove(); this.lo = null; }
     this.root.dataset.phase = p; this.pip.forEach((e, i) => { e.classList.toggle('on', i < d.round); e.classList.toggle('now', i === d.round - 1); });
-    if (p !== 'reveal') this.spot(null); if (p !== 'podium') { this.cl?.e.remove(); this.cl = null; } if (p === 'reveal') return; this.toast.replaceChildren(); this.toast.className = 'toast'; this.root.classList.remove('toasting'); if (p !== 'judge' && p !== 'replay') this.big.textContent = '';
+    if (p !== 'reveal') this.spot(null); if (p !== 'reset') this.roll(null); if (p !== 'podium') { this.cl?.e.remove(); this.cl = null; } if (p === 'reveal') return; this.toast.replaceChildren(); this.toast.className = 'toast'; this.root.classList.remove('toasting'); if (p !== 'judge' && p !== 'replay') this.big.textContent = '';
     if (p === 'podium') { this.pod.replaceChildren(...[1, 0, 2].filter(i => d.champs[i]).map(i => { const e = el('champ c' + i), n = (e.append(photoEl(d.champs[i].id)), el('', e, 'span')); n.textContent = d.champs[i].name; const w = el('', e, 'small'); w.textContent = d.champs[i].game + ' 分'; return e; })); } else this.pod.replaceChildren();
   }
   count(n) { if (n > 0 && n <= 3) this.flash(String(n)); }
@@ -45,6 +45,12 @@ export class Hud {
   /** 点名横幅：放在已经塌掉的那一排平台上，不挡正确平台 */
   spot(s, low = true) {
     this.sp?.remove(); this.sp = null; if (!s) return; const e = (this.sp = el('spot' + (low ? ' low' : ''), this.root)), [zh, en, col] = SPOT[s.kind](s.n), w = el('', e); e.style.setProperty('--c', col); e.prepend(pic(s.e, 'pav')); el('', w, 'i').textContent = s.e.name; if (this.lang !== 'en') w.append(pixText(zh, 2, '#ffffff', col)); if (this.lang !== 'zh') w.append(pixText(en, this.lang === 'en' ? 2 : 1, col, col)); this.spEnd = this.clock() + 2.8;
+  }
+  /** 揭晓时的光荣榜：答对的、刚复活的各一行头像，一直留到换题 */
+  roll(d, low) {
+    this.rl?.remove(); this.rl = null; if (!d) return; const e = (this.rl = el('roll' + (low ? ' low' : ''), this.root)), zh = this.lang !== 'en', en = this.lang !== 'zh'; let k = 0;
+    const row = (cls, n, a, z, x) => { if (!n) return; const r = el('rr ' + cls, e), h = el('rh', r); if (zh) el('', h, 'span').textContent = z; if (en) el('', h, 'small').textContent = x; el('', h, 'b').textContent = n; for (const p of a) { const c = el('rp', r); c.style.animationDelay = k++ * 0.05 + 's'; c.append(photoEl(p.id)); el('', c, 'span').textContent = p.name; } };
+    row('ok', d.right, d.r, '答对', 'CORRECT'); row('re', d.back, d.b, '复活', 'REVIVED');
   }
   /** 局末今日榜：先摆开局时的名次，再涨分、超车 */
   climb(rows, king) {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Board, points } from '../src/game/board.js';
+import { Board, points, faces } from '../src/game/board.js';
 import { GLYPH } from '../src/ui/pixfont.js';
 
 const P = id => ({ id, name: id, skin: 'cat', color: 'red' }), row = (id, right, used = 1, ghost = false, saved = false) => ({ p: P(id), right, used, ghost, saved });
@@ -38,4 +38,8 @@ test('局末爬升：带上开局名次和分数', () => {
 });
 test('横幅文字都有点阵字形', () => {
   const src = readFileSync(new URL('../src/ui/hud.js', import.meta.url), 'utf8'), line = src.match(/const SPOT = .*/)[0]; for (const m of line.matchAll(/`([^`]+)`/g)) for (const ch of m[1].replace(/\$\{n\}/g, '0.9')) assert.ok(GLYPH[ch], `缺字：${ch}`); for (const ch of '今日榜TODAY等待玩家加入WAITING双倍分DOUBLEPOINTS0123456789秒后开始STARTIN准备GETREADY') assert.ok(GLYPH[ch]);
+});
+
+test('光荣榜轮流上：没上过的优先，同批答得快的优先', () => {
+  const l = Array.from({ length: 20 }, (_, i) => ({ id: 'p' + i, name: 'p' + i, used: 20 - i })), seen = new Map(), a = [1, 2, 3].flatMap(n => faces(l, seen, n).map(x => x.id)); assert.equal(a[0], 'p19'); assert.equal(new Set(a).size, 20);
 });

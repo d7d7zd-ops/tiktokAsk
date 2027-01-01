@@ -1,3 +1,4 @@
+import { faces } from './board.js';
 import { setPhoto } from '../ui/photo.js';
 import { QuizMaster, ROUNDS, tierOf } from './ledger.js';
 import { Rng, fx } from '../core/rng.js';
@@ -22,7 +23,7 @@ const JUDGE = 5.3, AFTER_REPLAY = 8;
 const AUTO = 15, GONE = 2;
 
 export class Director {
-  constructor(o) { Object.assign(this, o); this.r = new Rng(o.seed); this.quiz = new QuizMaster(new Rng(o.seed ^ 0x77777777)); this.game = 0; this.total = 0; this.phase = 'boot'; this.pt = 0; this.force = null; this.log = []; this.dir = null; this.cd = null; this.hold = this.had = false; this.gone = 0; this.pace = PACE.normal; this.chooseDur = this.pace.choose; }
+  constructor(o) { Object.assign(this, o); this.r = new Rng(o.seed); this.quiz = new QuizMaster(new Rng(o.seed ^ 0x77777777)); this.game = 0; this.total = 0; this.phase = 'boot'; this.pt = 0; this.force = null; this.log = []; this.faced = new Map(); this.roll = null; this.dir = null; this.cd = null; this.hold = this.had = false; this.gone = 0; this.pace = PACE.normal; this.chooseDur = this.pace.choose; }
   bind(live) {
     for (const k of ['member', 'chat', 'gift', 'like']) live.on(k, m => setPhoto(m.uniqueId, m.avatar));
     // 只进直播间不算参赛：发 A-D、送礼或点赞才入场。离开直播间的人在本题结束后清走
@@ -115,6 +116,8 @@ export class Director {
   }
   /** 揭晓时点名一个人：他的小人变大，横幅念出战绩；换了第一名就播登基动画 */
   spotlight(pt) {
+    // 点名横幅收起后，同一位置亮出答对和复活的人；点名来晚了就到点换上
+    if (this.roll && pt > this.spotAt + 0.3 && ((!this.star && !this.hud.sp && !this.cutin.cur) || pt > this.rev - 1.3)) { const r = this.roll; this.roll = this.star = null; this.hud.spot(null); this.hud.roll(r, this.q.correct < 2); this.audio.play('pop'); }
     const s = this.star; if (!s || pt < this.spotAt) return; const P = this.players, p = P.map.get(s.id);
     if (s.kind === 'king') { this.star = null; this.cutin.crown(s.e, s.old); return; }
     if (this.cutin.cur) { if (pt > this.rev - 1.6) this.star = null; return; }
@@ -125,8 +128,10 @@ export class Director {
     const { q, players: P } = this; this.star = this.board.settle(P.list.map(p => ({ p, right: p.pick === q.correct, used: p.used || 0, ghost: p.state === 'ghost', saved: p.savedQ === this.total })), this.pace.choose, this.round === ROUNDS ? 2 : 1); const hot = P.list.filter(p => (p.streak = this.board.map.get(p.id)?.streak || 0) >= 3).sort((a, b) => b.streak - a.streak).slice(0, 12); for (const p of P.list) p.hot = false; for (const p of hot) p.hot = true; const rk = this.board.ranks(); for (const p of P.list) p.rank = rk.get(p.id) || 0; this.board.rk = rk;
     const win = P.list.filter(p => p.state === 'alive' && p.at === q.correct); for (const p of win) { p.scared = false; p.happy = true; }
     // 幽灵：本局累计答对两题复活，答错不清零；若场上已无幸存者，答对一关即可翻盘
-    const need = win.length ? 2 : 1; let rev = 0; for (const p of P.list) { if (p.state !== 'ghost') continue; if (p.choice === q.correct) { p.gs++; p.happy = true; if (p.gs >= need) { P.revive(p); rev++; } } } if (rev) this.audio.play('revive');
+    const right = P.list.filter(p => p.pick === q.correct), back = [], need = win.length ? 2 : 1; let rev = 0; for (const p of P.list) { if (p.state !== 'ghost') continue; if (p.choice === q.correct) { p.gs++; p.happy = true; if (p.gs >= need) { P.revive(p); rev++; back.push(p); } } } if (rev) this.audio.play('revive');
     if (win.length > 0 && win.length <= 3) { for (const p of win) p.solo = true; this.audio.play('win'); this.hud.lone(win); } this.hud.result(this.dead, win.length, rev);
+    // 光荣榜：复活的单列一行，不和答对的重复
+    const was = new Set(back); this.roll = right.length || back.length ? { right: right.length, back: back.length, r: faces(right.filter(p => !was.has(p) && p.id !== this.star?.id), this.faced, this.total), b: faces(back, this.faced, this.total) } : null;
   }
 }
 const PODZ = 2; // 领奖台往前站，皇冠别伸进帷幔里
