@@ -123,7 +123,7 @@ export class Director {
   }
   /** 队长旗跟着选择走；换人时放光效 */
   lead() {
-    const P = this.players, F = this.flags; for (const i of F.sync(u => P.map.get(u)?.choice ?? -1)) { const c = platPos(i), x = c.x + (i % 2 ? -5.5 : 5.5); this.audio.play('grow'); this.sparks.burst(x, 2, c.z - 2.4, [TEAM[i], 0xffffff, 0xffe28a], 18, { speed: 9, s: 0.24 }); this.live.phase('flag', { i, uid: F.hold[i] }); }
+    if (this.phase !== 'choose' && this.phase !== 'replay') return; const P = this.players, F = this.flags; for (const i of F.sync(u => P.map.get(u)?.choice ?? -1)) { const c = platPos(i), x = c.x + (i % 2 ? -5.5 : 5.5); this.audio.play('grow'); this.sparks.burst(x, 2, c.z - 2.4, [TEAM[i], 0xffffff, 0xffe28a], 18, { speed: 9, s: 0.24 }); this.live.phase('flag', { i, uid: F.hold[i] }); }
     for (const p of P.list) { p.flags = F.stock(p.id); p.lead = p.choice >= 0 && F.hold[p.choice] === p.id; }
   }
   /** 揭晓时点名一个人：他的小人变大，横幅念出战绩；换了第一名就播登基动画 */

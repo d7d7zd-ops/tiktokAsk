@@ -4,6 +4,7 @@ import { mesh, vmesh } from '../vox/assets.js';
 import { MAT, makeVox } from '../vox/material.js';
 import { TEAM, C, TINT, COLORS } from '../vox/palette.js';
 import { platPos } from '../world/arena.js';
+import { tier } from './flags.js';
 import { fx } from '../core/rng.js';
 import { clamp, lerp, seg, arc, inQ, outQ, outC, outBack, outBounce, step, TAU } from '../core/ease.js';
 
@@ -55,7 +56,9 @@ export class Gifts {
   // ———————— 1 钻 仙女棒 ————————
   /** 抢队长旗；每满 10 根放一次全场烟花 */
   wand(p, k, n) {
-    const { dir, players, sparks, audio } = this.G, w = dir.flags.give(p.id, n, ['rule', 'show', 'choose', 'replay'].includes(dir.phase)), cols = [0xffe28a, 0xffffff, TINT[p.color][2], 0xff8fbc]; p.sparkle = Math.max(p.sparkle || 0, players.t) + 5; p.bump = 1; p.flags = dir.flags.stock(p.id); audio.play('wand', k); if ((((w - n) / FULL) | 0) < ((w / FULL) | 0)) this.fireworks();
+    const { dir, players, sparks, audio, hud } = this.G, open = ['rule', 'show', 'choose', 'replay'].includes(dir.phase), w = dir.flags.give(p.id, n, open), cols = [0xffe28a, 0xffffff, TINT[p.color][2], 0xff8fbc]; p.sparkle = Math.max(p.sparkle || 0, players.t) + 5; p.bump = 1; p.flags = dir.flags.stock(p.id); audio.play('wand', k); if ((((w - n) / FULL) | 0) < ((w / FULL) | 0)) this.fireworks();
+    // 每次送都有一颗星飞向旗子（没旗就飞向自己），升级时再加一次爆闪
+    if (open) dir.lead(); hud.star(p, n, dir); if (tier(w) > tier(w - n) && w > 1) { audio.play('count', tier(w) * 3); const at = this.at(p); sparks.burst(at.x, at.y + 2, at.z, cols, 24, { speed: 10, s: 0.26 }); }
     this.anim(1.1, (t, dt) => { const o = this.at(p), a = t * 9; if (Math.random() < dt * 40) sparks.emit(o.x + Math.cos(a) * 1.1, o.y + 1.6 + Math.sin(t * 6) * 0.6, o.z + Math.sin(a) * 0.8 + 0.4, fx.pick(cols), { s: 0.17, life: 0.6, g: -5, v: [fx.f(-2, 2), fx.f(0, 3), fx.f(-2, 2)] }); });
   }
   fireworks() {
