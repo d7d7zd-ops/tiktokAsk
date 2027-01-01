@@ -9,11 +9,11 @@ import { clamp, lerp, seg, arc, inQ, outQ, outC, outBack, outBounce, step, TAU }
 
 /** 五种礼物，一个礼物只做一件事。fx 是礼物栏里的效果小图；big 会排队，在两关之间插播，不打断答题 */
 export const GIFTS = {
-  wand: { name: '仙女棒', cost: 1, icon: 'gwand', color: 'pink', fx: 'fxgrow', tip: '我变大一点，10 根变巨人' },
-  mirror: { name: '魔法镜', cost: 19, icon: 'gmirror', color: 'purple', fx: 'fxcut', tip: '去掉一个错误答案' },
-  battery: { name: '能量电池', cost: 99, icon: 'gbattery', color: 'cyan', fx: 'fxlife', tip: '我多一条命，答错也不断连对，可累积' },
-  heart: { name: '爱的爆炸', cost: 199, icon: 'gheart', color: 'pink', fx: 'fxback', tip: '我多三条命，全场幽灵复活' },
-  airdrop: { name: '神秘空投', cost: 520, icon: 'gcrate', color: 'orange', fx: 'fxgold', big: true, tip: '我变黄金巨人，自动答对 5 题，全场蹦迪' },
+  wand: { name: '仙女棒', cost: 1, icon: 'gwand', color: 'pink', fx: 'fxgrow', zh: '变大', en: 'BIGGER', tip: '我变大一点，10 根变巨人' },
+  mirror: { name: '魔法镜', cost: 19, icon: 'gmirror', color: 'purple', fx: 'fxcut', zh: '去错项', en: 'CUT WRONG', tip: '去掉一个错误答案' },
+  battery: { name: '能量电池', cost: 99, icon: 'gbattery', color: 'cyan', fx: 'fxlife', zh: '加条命', en: '+1 LIFE', tip: '我多一条命，答错也不断连对，可累积' },
+  heart: { name: '爱的爆炸', cost: 199, icon: 'gheart', color: 'pink', fx: 'fxback', zh: '全复活', en: 'REVIVE ALL', tip: '我多三条命，全场幽灵复活' },
+  airdrop: { name: '神秘空投', cost: 520, icon: 'gcrate', color: 'orange', fx: 'fxgold', zh: '必答对', en: 'AUTO RIGHT', big: true, tip: '我变黄金巨人，自动答对 5 题，全场蹦迪' },
 };
 /** 仙女棒：送满这么多根就是巨人 */
 const FULL = 10;
