@@ -1,4 +1,4 @@
-// 18 个关卡的“出题器”：只产出纯数据，不碰渲染。
+// 22 个关卡的“出题器”：只产出纯数据，不碰渲染。
 // 约定返回 { ask 气泡 token, right 正解, decoy 陷阱项, others 两个冷门项, set 布景, dur 演出秒数, hold 抢台期幕布, data }
 import { TINTABLE, FRUITS, HELD, isTintable } from '../vox/items.js';
 import { FLOCK, STACKERS, SKINS, TINTED_SKINS, SLIME_HATS, MORPH_PARTS, MORPH_STYLES, morphDuo } from '../vox/creatures.js';
@@ -52,6 +52,26 @@ export function insertDir(cells) {
 const randQ = r => { const a = [r.f(-1, 1), r.f(-1, 1), r.f(-1, 1), r.f(-1, 1)], l = Math.hypot(...a) || 1; return a.map(v => +(v / l).toFixed(3)); };
 
 const JELLY = ['heart', 'star', 'gem', 'fish', 'duck', 'ghost', 'apple', 'mushroom', 'strawberry', 'pear'];
+
+// ———————— 动物赛跑 ————————
+/** 跑道长 1，起跑在 RUN0 秒。ev: sleep 睡着不再动 / tired 累了速度剩三成 / banana 滑倒停一会儿再按原速 / chili 吃辣椒提速 */
+export const RUN0 = 0.9, SLIP = 1.1;
+const AFTER = { sleep: 0, tired: 0.3, banana: 1, chili: 2.5 };
+export const racePace = (l, t) => (l.ev && t >= l.at ? l.v * AFTER[l.ev] : l.v);
+export function racePos(l, t) {
+  if (!l.ev || t < l.at) return l.v * Math.max(0, t - RUN0); const a = l.v * (l.at - RUN0), d = t - l.at; return a + (l.ev === 'banana' ? Math.max(0, d - SLIP) : d) * l.v * AFTER[l.ev];
+}
+const RACERS = ['sheep', 'pig', 'cow', 'chick', 'penguin', 'rabbit', 'frog', 'boar'];
+
+// ———————— 跳错的舞者 ————————
+/** 跳错时换成的动作：都是一眼能分辨的反方向 */
+export const WRONG = { armL: 'armR', armR: 'armL', leanL: 'leanR', leanR: 'leanL', squat: 'jump', jump: 'squat' };
+
+// ———————— 谁偷吃了蛋糕 ————————
+/** 假设小偷是 k，这句话是真是假。say: { who 提到谁, yes 是他 / 不是他 } */
+export const truth = (say, k) => (say.who === k) === say.yes;
+/** 恰好一人说谎时，可能的小偷有哪些 */
+export const thieves = says => [0, 1, 2, 3].filter(k => says.filter(s => !truth(s, k)).length === 1);
 
 export const GEN = {
   // —— 一、动态伪装计数 ——
@@ -210,6 +230,42 @@ export const GEN = {
       return { ask: ['item:crown:yellow', '>', '?'], ...place(L, gold, dec), set: 'farm', dur: 2 + ops.length * 0.72 + 0.4, hold: 'stay', data: { L, start, ops, gold, end: cell } };
     }
   },
+  // —— 七、预判、模仿与推理 ——
+  race(r) {
+    const sp = r.sample(RACERS, 4), cs = r.sample(COLORS, 4), toy = r.sample(HELD.filter(isTintable), 4).map((h, i) => `item:${h}:${duo(r, cs[i])}`), who = sp.map(s => 'cre:' + s), dur = 6.8, o = i => ({ k: 'set', refs: [who[i], toy[i]] });
+    const hero = r.pick(['chili', 'chili', 'chili', 'banana', 'banana', null, null]); // 先定冠军遇到过什么，免得总是同一种赢法
+    for (;;) {
+      const T = (a, b) => +r.f(a, b).toFixed(2), V = (a, b) => +r.f(a, b).toFixed(3), slow = ev => (ev === 'chili' ? { v: V(0.034, 0.05), ev, at: T(3, 5.1) } : { v: V(0.05, 0.095), ev, at: ev ? T(2.6, ev === 'banana' ? 4.4 : 5.1) : 99 }); // 慢到吃了辣椒也追不上的，防止“有辣椒就选辣椒”
+      const champ = hero === 'chili' ? { v: V(0.05, 0.085), ev: hero, at: T(3.4, 5.1) } : hero ? { v: V(0.115, 0.15), ev: hero, at: T(2.6, 4.4) } : { v: V(0.085, 0.118), ev: null, at: 99 }, le = r.pick(hero === 'chili' ? ['sleep', 'tired', null, 'banana'] : ['sleep', 'tired']), top = { v: V(0.1, 0.165), ev: le, at: le ? T(le === 'banana' ? 2.6 : 3.8, le === 'banana' ? 4.4 : 5.1) : 99 };
+      const pool = ['sleep', 'tired', 'banana', null, null, ].filter(e => !e || (e !== le && e !== hero)), two = r.sample(pool, 2); if (hero !== 'chili' && r.chance(0.85)) two[0] = 'chili'; const lanes = r.shuffle([champ, top, ...two.map(slow)]), x = lanes.map(l => racePos(l, dur));
+      if (Math.max(...x) > 0.78 || Math.min(...x) < 0.12) continue; const at = lanes.filter(l => l.ev).map(l => l.at).sort((a, b) => a - b); if (at.some((a, i) => i && a - at[i - 1] < 0.55)) continue;
+      const left = lanes.map((l, i) => (racePace(l, dur) ? (1 - x[i]) / racePace(l, dur) : Infinity)), ord = [0, 1, 2, 3].sort((a, b) => left[a] - left[b]), win = ord[0], lead = x.indexOf(Math.max(...x));
+      // 冠军要明显快（差三成半以上），且拉幕布时不是第一；领跑的要领先得看得出来
+      if (lanes[win].ev !== hero || win === lead || left[ord[1]] < left[win] * 1.35 || left[win] > 6.5 || x[lead] - x[win] < 0.08) continue;
+      return { ask: ['item:flag:red', 'item:one:red', '?'], right: o(win), decoy: o(lead), others: [0, 1, 2, 3].filter(i => i !== win && i !== lead).map(o), set: 'farm', dur, hold: 'close', reveal: 5, data: { who, toy, lanes, win, lead, left } };
+    }
+  },
+  dance(r) {
+    const cs = r.sample(COLORS, 4), who = r.sample(TINTED_SKINS, 4).map((s, i) => `skin:${s}:${cs[i]}`), hc = r.sample(COLORS, 4), toy = r.sample(HELD.filter(isTintable), 4).map((h, i) => `item:${h}:${hc[i]}`), [odd, show] = r.sample([0, 1, 2, 3], 2), o = i => ({ k: 'set', refs: [who[i], toy[i]] });
+    const beat = 0.8, seq = []; while (seq.length < 8) { const m = r.pick(Object.keys(WRONG)); if (m !== seq.at(-1) && WRONG[m] !== seq.at(-1)) seq.push(m); }
+    const bad = r.pick([[2, 4, 6], [2, 4, 7], [2, 5, 7], [3, 5, 7], [1, 4, 6], [1, 3, 6]]);
+    return { ask: ['item:bell:yellow', 'item:cross:red', '?'], right: o(odd), decoy: o(show), others: [0, 1, 2, 3].filter(i => i !== odd && i !== show).map(o), set: 'arcade', dur: 0.9 + 8 * beat + 0.3, hold: 'close', reveal: 4.8, data: { who, toy, odd, show, beat, seq, bad } };
+  },
+  bridge(r) {
+    const L = labels(r), N = 9, [good, sly] = r.sample([0, 1, 2, 3], 2), rows = Array.from({ length: 4 }, () => Array(N).fill('ok'));
+    // sly 只有一块坏板；另外两座各两处毛病，最多一座有一眼能看出的缺口。补丁是好板，随机撒，不透露答案
+    rows[sly][r.i(2, 7)] = 'crack'; const holed = r.pick([0, 1, 2, 3].filter(i => i !== good && i !== sly)); rows.forEach((a, i) => { if (i !== good && i !== sly) { const [p, q] = r.pick([[2, 5], [2, 6], [3, 6], [4, 7], [3, 7], [1, 5]]); a[p] = 'crack'; a[q] = i === holed ? 'gap' : 'crack'; } r.sample([0, 1, 2, 3, 4, 5, 6, 7, 8].filter(j => a[j] === 'ok'), r.i(1, 3)).forEach(j => (a[j] = 'patch')); });
+    return { ask: ['skin:bear:orange', '>', 'item:flag:green', '?'], ...place(L, good, sly), set: 'farm', dur: 7.2, hold: 'close', reveal: 5, data: { L, rows, good, sly, N, order: r.shuffle([0, 1, 2, 3]) } };
+  },
+  liar(r) {
+    const cs = r.sample(COLORS, 4), L = r.sample(TINTABLE.filter(n => n !== 'cake'), 4).map((n, i) => `item:${n}:${duo(r, cs[i])}`), sk = r.sample(TINTED_SKINS, 4).map((s, i) => `skin:${s}:${cs[i]}`);
+    for (;;) {
+      const says = [0, 1, 2, 3].map(i => { const yes = r.chance(0.4); return { who: yes ? r.pick([0, 1, 2, 3].filter(k => k !== i)) : r.i(0, 3), yes }; }), key = says.map(s => s.who + '' + s.yes);
+      const T = thieves(says); if (T.length !== 1 || new Set(key).size < 4) continue; const yes = says.filter(s => s.yes).length; if (yes < 1 || yes > 2) continue;
+      const thief = T[0], liar = says.findIndex(s => !truth(s, thief)), blamed = says.find(s => s.yes && s.who !== thief)?.who, decoy = blamed ?? (liar !== thief ? liar : [0, 1, 2, 3].find(k => k !== thief));
+      return { ask: ['item:cake:pink', '>', '?'], ...place(L, thief, decoy), set: 'tavern', dur: 7.4, hold: 'stay', reveal: 5.2, data: { L, sk, says, thief, liar } };
+    }
+  },
   // —— 六、视错觉与反差 ——
   jelly(r) {
     const kind = r.pick(JELLY), cs = r.sample(COLORS, 4), mode = r.pick(['count', 'volume']);
@@ -243,8 +299,8 @@ export const GEN = {
   },
 };
 export const META = {
-  flock: ['披着羊皮的方块狼', 1], conveyor: ['流水线真假水果', 1], snake: ['贪吃蛇钻洞', 1], jelly: ['果冻缸：颗数vs体积', 1], paint: ['史莱姆刷漆', 1],
-  tavern: ['像素酒馆停电夜', 2], barrels: ['哥布林叠桶洗牌', 2], forge: ['铁匠铺真假火花', 2], morph: ['魔法变身箱', 2], brawl: ['谁先动的手', 2],
-  wall: ['墙后藏着啥', 3], pinball: ['云雾弹珠台', 3], domino: ['多米诺谁哑火', 3], balance: ['像素天平', 3],
-  fit: ['魔方缺哪块', 4], shadow: ['剪影叠罗汉', 4], cube: ['巨型魔方拧宝箱', 4], bushes: ['草丛忍者', 4],
+  flock: ['披着羊皮的方块狼', 1], conveyor: ['流水线真假水果', 1], snake: ['贪吃蛇钻洞', 1], jelly: ['果冻缸：颗数vs体积', 1], paint: ['史莱姆刷漆', 1], race: ['动物赛跑', 1],
+  tavern: ['像素酒馆停电夜', 2], barrels: ['哥布林叠桶洗牌', 2], forge: ['铁匠铺真假火花', 2], morph: ['魔法变身箱', 2], brawl: ['谁先动的手', 2], dance: ['跳错的舞者', 2],
+  wall: ['墙后藏着啥', 3], pinball: ['云雾弹珠台', 3], domino: ['多米诺谁哑火', 3], balance: ['像素天平', 3], bridge: ['大熊过河', 3],
+  fit: ['魔方缺哪块', 4], shadow: ['剪影叠罗汉', 4], cube: ['巨型魔方拧宝箱', 4], bushes: ['草丛忍者', 4], liar: ['谁偷吃了蛋糕', 4],
 };

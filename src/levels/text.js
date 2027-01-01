@@ -19,5 +19,9 @@ export const TEXT = {
   fit: { ask: () => ['哪一块正好能补上缺口？', 'Which piece fits the gap?'], why: () => ['有一块是镜像的，装不进去', 'One option is a mirror image'] },
   shadow: { ask: q => (q.right.k === 'num' ? ['影子里一共有几只动物？', 'How many animals make this shadow?'] : ['影子是哪几只动物叠成的？', 'Which animals make this shadow?']), why: q => [`一共 ${q.data.stack.length} 只叠在一起`, `${q.data.stack.length} animals stacked up`] },
   cube: { ask: () => ['转完之后，宝物在哪个角？', 'Which corner is the treasure in now?'], why: () => ['有一次卡住了，没有转动', 'One of the turns got stuck'] },
+  race: { ask: () => ['照这样跑下去，谁先冲线？', 'At this pace, who wins the race?'], why: q => { const { lanes, win, lead } = q.data, a = { sleep: ['领跑的睡着了', 'The leader fell asleep'], tired: ['领跑的跑累了', 'The leader got tired'], banana: ['领跑的没它快', 'The leader was slower'], chili: ['领跑的没它快', 'The leader was slower'] }[lanes[lead].ev || 'chili'], b = lanes[win].ev === 'chili' ? ['辣椒让它反超', 'the chili sped up the winner'] : ['它稳稳反超', 'the steady one caught up']; return [`${a[0]}，${b[0]}`, `${a[1]}, ${b[1]}`]; } },
+  dance: { ask: () => ['四个一起跳舞，谁总是跳错？', 'Same dance: who keeps getting it WRONG?'], why: q => [`它跳错了 ${q.data.bad.length} 次，其他人都对`, `This one missed ${q.data.bad.length} moves`] },
+  bridge: { ask: () => ['哪座桥能让大熊走过去？', 'Which bridge can hold the bear?'], why: () => ['只有这座没有一踩就裂的坏板', 'The only bridge with no cracking planks'] },
+  liar: { ask: () => ['只有一人说谎，谁偷吃了蛋糕？', 'Only ONE is lying. Who ate the cake?'], why: q => { const at = i => (q.options ? 'ABCD'[q.options.findIndex(o => o.ref === q.data.L[i])] : '?'); return q.data.liar === q.data.thief ? [`${at(q.data.liar)} 在说谎，蛋糕就是他吃的`, `${at(q.data.liar)} lied, and ate the cake`] : [`${at(q.data.liar)} 在说谎，是 ${at(q.data.thief)} 偷吃的`, `${at(q.data.liar)} lied; ${at(q.data.thief)} ate it`]; } },
   bushes: { ask: () => ['戴皇冠的忍者最后在哪丛草里？', 'Which bush hides the crowned ninja?'], why: () => ['他中途偷偷多跳了一格', 'It secretly slipped one extra space'] },
 };

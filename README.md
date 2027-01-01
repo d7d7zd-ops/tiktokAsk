@@ -65,7 +65,8 @@ npm test         # 出题去重压力测试
 接真实直播时发 `live.emit('gift', { uniqueId, nickname, gift, repeatCount })`，`gift` 用 `wand mirror battery heart airdrop`，或传中文 `giftName`。TikTok 连击礼物的 `repeatCount` 是累计值，接入时要换算成**新增数量**再发。
 
 ## 答案不重复是怎么保证的
-- `src/levels/gen.js`：18 个出题器只产出数据，数量、颜色、造型、路线、顺序都由种子随机生成。
+- 推理类题型（动物赛跑、跳错的舞者、大熊过河、谁偷吃了蛋糕）都有唯一答案：`test/quiz.test.mjs` 用另一套算法逐题验算，并检查不存在“看到辣椒就选辣椒”这类可背的规律。
+- `src/levels/gen.js`：22 个出题器只产出数据，数量、颜色、造型、路线、顺序都由种子随机生成。
 - `src/game/ledger.js`：账本以“正确答案的外观”为键（如“紫色方块 ×20”“红火箭”），一场内用过就重抽，跨关卡也不重复。
 - 正确字母 A/B/C/D 只有四个，必然会再次出现；做法是均衡分布并尽量避免连号。
 - `npm test` 用三个种子各模拟 1400 关（约 10 小时），要求零重复。

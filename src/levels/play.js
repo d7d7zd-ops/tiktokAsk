@@ -1,8 +1,9 @@
-// 18 个关卡的“导演”：把 gen.js 的数据演成舞台剧。show(t) 演题并持续到抢台结束，reveal(t) 揭秘。
+// 22 个关卡的“导演”：把 gen.js 的数据演成舞台剧。show(t) 演题并持续到抢台结束，reveal(t) 揭秘。
 import * as THREE from 'three';
 import { Vox } from '../vox/model.js';
 import { MAT, makeVox } from '../vox/material.js';
-import { mesh, vmesh, voxOf, CUBE_YAW, cellColor } from '../vox/assets.js';
+import { racePos, racePace, SLIP, WRONG } from './gen.js';
+import { mesh, vmesh, voxOf, CUBE_YAW, cellColor, buildBubble } from '../vox/assets.js';
 import { C, TINT, TEAM, COLORS } from '../vox/palette.js';
 import { fx } from '../core/rng.js';
 import { clamp, lerp, seg, smooth, inQ, outQ, outC, inOut, outBack, outElastic, outBounce, arc, step, TAU } from '../core/ease.js';
@@ -322,6 +323,80 @@ export const PLAY = {
     return {
       show(t) { const i = clamp(Math.floor((t - T0) / O), -1, ops.length); if (i < 0) r.quaternion.copy(Q[0]); else if (i >= ops.length) r.quaternion.copy(Q[ops.length]); else { const o = ops[i], v = (t - T0 - i * O) / O, e = o.fake ? 0.5 * outC(seg(v, 0, 0.42)) * (1 - inOut(seg(v, 0.52, 0.86))) + (v > 0.42 && v < 0.56 ? Math.sin(t * 90) * 0.02 : 0) : inOut(seg(v, 0, 0.8)); r.quaternion.copy(tq.setFromAxisAngle(axv[o.ax], o.d * (Math.PI / 2) * e)).multiply(Q[i]); } chest.quaternion.copy(r.quaternion).invert(); g.position.y = 3.9 + Math.sin(t * 1.6) * 0.08; g.scale.setScalar(Math.max(0.01, outBack(seg(t, 0, 0.45)))); if (t < 1.5) chest.scale.setScalar(u * 0.8 * (1 + Math.abs(Math.sin(t * 6)) * 0.1)); },
       reveal(t) { if (!this.i) { this.i = 1; r.quaternion.copy(Q[ops.length]); chest.quaternion.copy(r.quaternion).invert(); S.onReveal(0.45, () => { mat(true); S.sfx('tada'); S.spark(0, 4, 2.4, [TINT[color][2], 0xffffff], 34, { speed: 10 }); S.spot(0, 4, 0); }); S.onReveal(1.3, () => S.sfx('win')); } S.fire(S.rcues, t); if (t < 0.45) g.rotation.z = Math.sin(t * 60) * 0.03; else { g.rotation.z = 0; chest.scale.setScalar(u * (0.85 + 0.18 * Math.abs(Math.sin(t * 5)))); } },
+    };
+  },
+  race(S, q) {
+    const { who, toy, lanes, win } = q.data, X = p => -7.4 + p * 14.2, Z = i => (i - 1.5) * 2.15 + 0.35, T = q.dur; S.cam({ pitch: 0.6 });
+    S.vox('track', () => { const v = new Vox(); v.box(0, 0, 0, 54, 1, 29, (x, y, z) => (z % 7 === 0 ? 0xfff3e0 : x > 47 && x < 51 ? ((x + z) & 1 ? 0xffffff : 0x2a2140) : x === 3 ? 0xffffff : (x >> 2) + ((z / 7) | 0) & 1 ? 0xd9784a : 0xcf6c40)); return v; }, { s: 0.31, anchor: [27, 0, 14.5] }, 0, 0, 0.35);
+    for (const z of [-4.3, 4.9]) S.vox('fpost', () => new Vox().box(0, 0, 0, 1, 9, 1, 0xffc53d).box(0, 9, 0, 1, 1, 1, 0xff4d4f), { s: 0.3, anchor: [0.5, 0, 0.5] }, X(1), 0.3, z);
+    const A = who.map((w, i) => S.mesh(w, 1.55, X(0), 0.3, Z(i))), sign = toy.map(r => S.mesh(r, 1, 0, -20, 0, { fit: 'max', mat: MAT.holo })), zz = lanes.map((l, i) => (l.ev === 'sleep' ? [0, 1, 2].map(() => { const m = S.num('Z', 0, 0, 0, 0.8, '0xbfe6ff'); m.visible = false; return m; }) : null));
+    const prop = lanes.map((l, i) => { if (l.ev !== 'chili' && l.ev !== 'banana') return null; const x = X(racePos(l, l.at)) + 0.4; return l.ev === 'chili' ? S.mesh('item:carrot:red', 1.15, x, 0.95, Z(i), { fit: 'max' }) : S.vox('banana', () => new Vox().box(-3, 0, 0, 6, 1, 2, 0xffd93d).box(-4, 1, 0, 2, 1, 2, 0xffd93d).box(2, 1, 0, 2, 1, 2, 0xffd93d).box(-1, 1, 0, 2, 2, 2, 0xf4b51f).box(0, 3, 0, 1, 1, 1, 0x6f4226), { s: 0.24 }, x, 0.35, Z(i)); });
+    S.on(0.9, () => { S.sfx('fanfare'); S.poof(X(0) - 0.6, 0.6, 0.4, [0xf6d9b8, 0xffffff], 22, { speed: 6 }); });
+    lanes.forEach((l, i) => l.ev && S.on(l.at, () => { const x = X(racePos(l, l.at)); if (prop[i]) prop[i].visible = l.ev === 'banana'; if (l.ev === 'chili') { S.sfx('eat', 5); S.sfx('zap'); S.spark(x, 1.4, Z(i), [0xff4d2e, 0xffb02e], 26); } else if (l.ev === 'banana') S.sfx('slip'); else { S.sfx(l.ev === 'sleep' ? 'off' : 'hurt'); } }));
+    const draw = (t, end) => lanes.forEach((l, i) => {
+      const m = A[i], p = Math.min(racePos(l, t), end), v = p >= end ? 0 : racePace(l, t), d = t - l.at, run = t > 0.9 && v > 0, rate = 5 + v * 75, h = run ? Math.abs(Math.sin(t * rate + i)) : Math.abs(Math.sin(t * 4 + i)) * 0.15; let rx = 0, rz = 0, y = 0.3 + h * (0.18 + v * 2.6), sq = 1;
+      if (l.ev === 'sleep' && d > 0) { y = 0.3; sq = 0.72 + Math.sin(t * 2.4) * 0.05; rz = 0.12; zz[i].forEach((z, k) => { const u = (t * 0.55 + k / 3) % 1; z.visible = true; z.position.set(X(p) + 0.5 + u * 0.9, 1.7 + u * 1.7, Z(i) + 0.5); z.scale.setScalar(0.35 + u * 0.55); }); }
+      if (l.ev === 'tired' && d > 0) { rz = -0.12; if (Math.random() < 0.14) S.sparks.emit(X(p), 1.9, Z(i) + 0.4, 0x8fdcff, { s: 0.17, life: 0.6, g: -9, v: [fx.f(-2, 1), 3, 1] }); }
+      if (l.ev === 'banana' && d > 0 && d < SLIP) { const u = d / SLIP; y = 0.3 + arc(Math.min(1, u * 1.6)) * 1.3; rx = -TAU * outC(Math.min(1, u * 1.3)); if (prop[i]) prop[i].position.y = 0.35 + u * 4; } else if (l.ev === 'banana' && d >= SLIP && prop[i]) prop[i].visible = false;
+      if (l.ev === 'chili' && d > 0) { rz = 0.14; if (run) for (let k = 0; k < 2; k++) S.sparks.emit(X(p) - 0.9, 0.9 + fx.f(-0.3, 0.3), Z(i) + fx.f(-0.3, 0.3), [0xff4d2e, 0xff9b2f, 0xffe03a][k + (Math.random() < 0.4 ? 1 : 0)], { s: 0.34, life: 0.4, g: 2, v: [-5, 0.6, 0] }); }
+      m.position.set(X(p), y, Z(i)); m.rotation.set(0, Math.PI / 2, 0); m.rotateX(rx - rz * 1.2); m.scale.set(1.55, 1.55 * sq, 1.55); sign[i].position.set(X(p) - 0.1, y + 2.3 * sq, Z(i)); sign[i].rotation.z = Math.sin(t * 3 + i) * 0.08;
+    });
+    return {
+      show(t) { draw(Math.min(t, T), 2); },
+      reveal(t) {
+        const k = q.data.left[win] / 2.1, tt = T + Math.max(0, t - 0.55) * k; if (!this.i) { this.i = 1; S.cam({ pitch: 0.6 }); S.onReveal(0.5, () => S.sfx('whoosh')); S.onReveal(2.65, () => { S.spot(X(1) - 0.6, 1, Z(win)); S.sfx('win'); S.spark(X(1) - 0.5, 1.8, Z(win), [TEAM[2], 0xffffff, 0xff8fbc], 46, { speed: 9 }); const n = S.num(1, X(1) - 0.3, 4.0, Z(win) + 0.4, 1.7, '0xffd23d'); n.userData.pop = 0; (S.extras ||= []).push(n); }); }
+        S.fire(S.rcues, t); draw(tt, 1.0); if (t > 2.65) { A[win].position.y = 0.3 + Math.abs(Math.sin(t * 8)) * 0.8; A[win].rotation.y = Math.PI / 2 - smooth(seg(t, 2.65, 3)) * 1.4; }
+      },
+    };
+  },
+  dance(S, q) {
+    const { who, toy, odd, show, beat, seq, bad } = q.data, X = i => (i - 1.5) * 4.0, T0 = 0.9; S.cam({ pitch: 0.34 });
+    const floor = who.map((_, i) => S.vox('dfloor', () => new Vox().box(-5, 0, -4, 10, 2, 8, (x, y, z) => (y ? ((x + z) & 1 ? 0x5a4bb0 : 0x6f5fd0) : 0xffc53d)), { s: 0.34, anchor: [0, 0, 0] }, X(i), 0, 0.3)), ball = S.vox('mball', () => { const v = new Vox(); v.ball(-0.5, 0, -0.5, 4.2, 4.2, 4.2, 0xdfe8ff); let k = 0; for (const c of v.m.values()) { c.c = [0xffffff, 0xaebfe6, 0xd9e4ff, 0x93a6d6][k++ % 4]; c.g = k % 5 ? 0 : 0.5; } return v.box(-1, 4, -1, 1, 9, 1, 0x6a748f); }, { s: 0.22, anchor: [0, 0, 0] }, 0, 7.4, -1.2);
+    const sign = toy.map(r => S.mesh(r, 1.1, 0, -20, 0, { fit: 'max', mat: MAT.holo }));
+    seq.forEach((m, k) => S.on(T0 + k * beat, () => { S.sfx(m === 'jump' ? 'jump' : 'count', [0, 4, 7, 4][k % 4]); for (let i = 0; i < 4; i++) S.spark(X(i), 0.9, 1.4, [TEAM[k % 4], 0xffffff], 3, { s: 0.12, speed: 3 }); }));
+    const pose = (e, m, u) => { const k = u < 0.5 ? outBack(seg(u, 0, 0.16)) : 1 - smooth(seg(u, 0.62, 0.78)); if (m === 'armL') { e.al = 0.1 + 2.7 * k; e.ar = 0.1 - 0.5 * k; } else if (m === 'armR') { e.ar = 0.1 + 2.7 * k; e.al = 0.1 - 0.5 * k; } else if (m === 'leanL') { e.rz = 0.42 * k; e.al = e.ar = 1.5 * k; } else if (m === 'leanR') { e.rz = -0.42 * k; e.al = e.ar = 1.5 * k; } else if (m === 'squat') { e.sy = 1 - 0.38 * k; e.sx = 1 + 0.16 * k; e.al = e.ar = 0.9 * k; } else { e.y += arc(seg(u, 0, 0.6)) * 1.5; e.al = e.ar = 2.8 * k; } return e; };
+    const draw = (t, f) => { S.crowd.begin(); who.forEach((w, i) => { const s = i === show ? 1.95 : 1.8, e = { ...skin(w), x: X(i), y: 0.7, z: 0.4, s, ry: 0, al: 0.1, ar: 0.1, leg: 0, head: Math.sin(step(t, 15) * 3.9) * 0.25 }; f(e, i); S.crowd.add(e); sign[i].position.set(X(i) - Math.sin(e.rz || 0) * 3, e.y + 2.35 * s * (e.sy || 1) + 0.5, 0.6); sign[i].rotation.z = (e.rz || 0) * 0.5; }); S.crowd.end(); };
+    return {
+      show(t) { ball.rotation.y = t * 1.6; const k = Math.floor((t - T0) / beat), u = (t - T0) - k * beat; floor.forEach((m, i) => (m.scale.y = 1 + (k >= 0 && k < 8 ? Math.max(0, 0.16 - u) * 0.9 : 0))); if (k >= 0 && k < 8 && Math.random() < 0.25) S.sparks.emit(X(show) + fx.f(-1.2, 1.2), fx.f(1.5, 5), 1.2, 0xffe28a, { s: 0.14, life: 0.5, g: -1 });
+        draw(t, (e, i) => { if (k < 0 || k >= 8) { e.y += Math.abs(Math.sin(t * 5)) * 0.08; return; } pose(e, i === odd && bad.includes(k) ? WRONG[seq[k]] : seq[k], u); }); },
+      reveal(t) {
+        const B = 0.95, k = clamp(Math.floor((t - 0.7) / B), 0, bad.length - 1), u = ((t - 0.7) - k * B) * (beat / B), on = t > 0.7 && t < 0.7 + bad.length * B;
+        if (!this.i) { this.i = 1; S.sfx('rewind'); S.onReveal(0.4, () => S.spot(X(odd), 2, 0.4)); bad.forEach((_, j) => S.onReveal(0.7 + j * B + 0.2, () => { S.sfx('hurt'); const m = S.mesh('item:cross:red', 0.95, X(odd) + (j - (bad.length - 1) / 2) * 1.05, 0.75, 3, { fit: 'max' }); m.userData.pop = 0; (S.extras ||= []).push(m); })); S.onReveal(0.9 + bad.length * B, () => S.sfx('win')); }
+        S.fire(S.rcues, t); ball.rotation.y = t * 1.6; draw(t, (e, i) => { if (!on) { if (i === odd && t > 1) { e.al = e.ar = 0.5; e.head = Math.sin(t * 9) * 0.6; } return; } const m = seq[bad[k]]; pose(e, i === odd ? WRONG[m] : m, u); });
+      },
+    };
+  },
+  bridge(S, q) {
+    const { L, rows, good, N, order } = q.data, Z = i => (i - 1.5) * 2.1 + 0.3, X = j => -4.15 + j * 1.02, T = i => 0.35 + order.indexOf(i) * 1.62, RUN = 1.5, Y = 1.0; let open = false; S.cam({ pitch: 0.66 });
+    S.vox('river', () => { const v = new Vox(); v.box(0, 0, 0, 32, 1, 28, (x, y, z) => ((x * 3 + z * 5) % 11 === 0 ? 0xbdf0ff : (x + z * 2) % 7 < 3 ? 0x3f9df0 : 0x3590e6)); return v; }, { s: 0.33, anchor: [16, 0, 14] }, -0.1, 0.02, 0.3);
+    for (const s of [-1, 1]) S.vox('bank' + s, () => { const v = new Vox(); v.box(0, 0, 0, 9, 3, 28, (x, y, z) => (y === 2 ? ((x * 5 + z * 3) % 9 ? 0x7fcf4e : 0x9be069) : 0x8a5a3c)); return v; }, { s: 0.33, anchor: [4.5, 0, 14] }, s * 6.55, 0, 0.3);
+    const plank = k => vmesh('plk' + k, () => { const v = new Vox(); v.box(0, 0, 0, 5, 1, 8, (x, y, z) => (z === 0 || z === 7 ? C.wood2 : x === 2 ? 0xb97a45 : C.woodL)); if (k === 'crack') for (const [x, z] of [[2, 0], [2, 1], [3, 2], [2, 3], [1, 3], [2, 4], [3, 4], [3, 5], [2, 6], [2, 7]]) v.set(x, 0, z, 0x35201a); if (k === 'patch') v.box(0, 1, 2, 5, 1, 4, (x, y, z) => ((x === 0 || x === 4) && (z === 2 || z === 5) ? 0x4b4f66 : 0xb9c6de)); return v; }, { s: 0.2, anchor: [2.5, 0, 4] });
+    const P = rows.map((a, i) => a.map((k, j) => (k === 'gap' ? null : S.add(plank(k === 'crack' ? 'ok' : k), X(j), Y - 0.2, Z(i))))), CR = rows.map((a, i) => a.map((k, j) => { if (k !== 'crack') return null; const m = S.add(plank('crack'), X(j), Y - 0.2, Z(i)); m.visible = false; return m; })), dip = rows.map(a => a.map(() => -9));
+    rows.forEach((_, i) => { for (const d of [-0.86, 0.86]) { S.vox('rope', () => new Vox().box(0, 0, 0, 46, 1, 1, 0xe3c08a), { s: 0.2, anchor: [23, 0, 0.5] }, -0.07, Y - 0.34, Z(i) + d); } });
+    const chick = rows.map((_, i) => S.mesh('cre:chick', 1.0, -6.4, Y, Z(i))), lab = L.map((r, i) => { const m = S.add(S.plate(r, 1.3), 7.0, 1.75, Z(i)); m.rotation.x = -0.25; return m; });
+    rows.forEach((a, i) => a.forEach((k, j) => { const at = T(i) + (X(j) + 6.2) / 11.6 * RUN; if (k === 'crack') S.on(at, () => { dip[i][j] = S.t; S.sfx('crumble'); S.debris.burst(X(j), Y - 0.2, Z(i), [C.wood2, C.woodL], 14, { speed: 3, s: 0.18, g: -12, life: 0.9 }); }); else if (k === 'gap') S.on(at - 0.1, () => S.sfx('jump')); else if (j % 2 === 0) S.on(at, () => S.sfx('tick')); }));
+    const planks = () => P.forEach((r, i) => r.forEach((m, j) => { if (!m || m.userData.gone) return; const u = S.t - dip[i][j], k = u < 1 ? Math.exp(-u * 5) : 0; m.position.y = Y - 0.2 - Math.abs(Math.sin(u * 16)) * k * 0.34; m.rotation.z = Math.sin(u * 22) * k * 0.25; const c = CR[i][j]; if (c) { const on = u < 1 || open; c.visible = on; m.visible = !on; c.position.y = m.position.y; c.rotation.z = m.rotation.z; } }));
+    return {
+      show(t) { planks(); chick.forEach((m, i) => { const u = (t - T(i)) / RUN, x = lerp(-6.2, 5.4, clamp(u)), j = Math.round((x + 4.15) / 1.02), gap = rows[i][j] === 'gap' || rows[i][j + 1] === 'gap' && X(j + 1) - x < 0.75; m.userData.h = lerp(m.userData.h || 0, gap && u > 0 && u < 1 ? 1.15 : 0, 0.3); m.position.set(x, Y + (u > 0 && u < 1 ? Math.abs(Math.sin(u * 32)) * 0.22 : Math.abs(Math.sin(t * 4 + i)) * 0.08) + m.userData.h, Z(i)); m.rotation.y = u >= 1 ? 0.2 : Math.PI / 2; }); lab.forEach((m, i) => (m.rotation.y = Math.sin(t * 1.6 + i) * 0.25)); },
+      reveal(t) {
+        const t0 = 0.5, W = 2.1, xf = rows.map(a => { const j = a.findIndex(k => k === 'gap' || k === 'crack'); return j < 0 ? 9 : X(j); }), at = (x, i) => t0 + i * 0.28 + (x + 6.4) / 11.8 * W;
+        if (!this.i) { this.i = 1; S.cam({ pitch: 0.66 }); chick.forEach(m => (m.visible = false)); open = true; S.sfx('stomp'); rows.forEach((a, i) => { if (i === good) return; const j = a.findIndex(k => k === 'gap' || k === 'crack'), ta = at(X(j), i); S.onReveal(ta, () => { const m = P[i][j]; if (m) { m.visible = CR[i][j].visible = false; m.userData.gone = 1; S.debris.burst(X(j), Y, Z(i), [C.wood2, C.woodL], 24, { speed: 6, s: 0.26 }); } S.sfx('crumble'); }); S.onReveal(ta + 0.38, () => { S.sfx('drop'); S.poof(X(j), 0.5, Z(i), [0xffffff, 0xbdf0ff, 0x6cc4ff], 26, { speed: 7, s: 0.28, g: -10 }); const c = S.mesh('item:cross:red', 1.1, X(j), 2.1, Z(i), { fit: 'max' }); c.userData.pop = 0; (S.extras ||= []).push(c); }); }); S.onReveal(at(5.4, good) + 0.05, () => { S.spot(5.4, 1.4, Z(good)); S.sfx('win'); S.spark(5.4, 3, Z(good), undefined, 36); }); }
+        S.fire(S.rcues, t); planks(); S.crowd.begin(); const b = step(t, 15); rows.forEach((_, i) => { const s0 = at(-6.4, i), x = lerp(-6.4, 5.4, seg(t, s0, s0 + W)), ta = at(xf[i], i), f = t - ta, w = Math.sin(b * 17); if (i !== good && f > 0) { if (f < 0.42) S.crowd.add({ skin: 'bear', color: 'orange', x: xf[i], y: Y - f * f * 9, z: Z(i), s: 1, al: 2.8, ar: 2.8, ry: Math.PI / 2, head: 0 }); return; } const end = t > s0 + W; S.crowd.add({ skin: 'bear', color: 'orange', x, y: Y + (end ? Math.abs(Math.sin(b * 8)) * 0.6 : Math.abs(w) * 0.12), z: Z(i), s: 1, ry: end ? 0 : Math.PI / 2, leg: end ? 0 : w, al: end ? 2.7 : -w, ar: end ? 2.7 : w, head: 0 }); }); S.crowd.end(); lab.forEach((m, i) => { if (i !== good && t > at(xf[i], i) + 0.5) m.visible = false; });
+      },
+    };
+  },
+  liar(S, q) {
+    const { L, sk, says, thief, liar } = q.data, X = i => (i - 1.5) * 4.12, T = i => 1.5 + i * 1.3; S.cam({ pitch: 0.3 });
+    S.vox('lineup', () => { const v = new Vox(); v.box(0, 0, 0, 52, 17, 1, (x, y) => (y % 4 === 3 ? 0x8d93b5 : 0xe9e4d6)); return v; }, { s: 0.34, anchor: [26, 0, 0.5] }, 0, 0, -2.3); S.vox('lstep', () => new Vox().box(0, 0, 0, 52, 1, 9, (x, y, z) => (z === 8 ? 0xffc53d : 0x6a5acd)), { s: 0.34, anchor: [26, 0, 4.5] }, 0, 0, 0);
+    const cake = S.mesh('item:cake:pink', 1.9, 0, 3.0, 2.6, { fit: 'max', mat: MAT.holo }), card = L.map((r, i) => S.add(S.plate(r, 1.35), X(i), 1.15, 2.2)), bub = says.map((s, i) => { const g = buildBubble([L[s.who], s.yes ? 'item:check:green' : 'item:cross:red']); g.scale.setScalar(0.001); S.add(g, X(i), 5.9, 1.2); S.on(T(i), () => S.sfx('pop')); return g; }), BS = 0.74;
+    S.on(0.95, () => { S.sfx('chomp'); cake.visible = false; S.poof(0, 3, 2.8, [0xffb9d6, 0xffffff, 0xf3d9a4], 26, { speed: 6 }); });
+    const draw = (t, f) => { S.crowd.begin(); const b = step(t, 15); sk.forEach((w, i) => { const u = t - T(i), talk = u > 0 && u < 1.1, e = { ...skin(w), x: X(i), y: 0.34 + (talk ? Math.abs(Math.sin(b * 9)) * 0.3 : 0), z: 0.3, s: 1.75, al: talk ? 1.6 + Math.sin(b * 11) * 0.5 : 0.1, ar: talk ? 1.2 : 0.1, head: Math.sin(b * 1.9 + i * 2) * 0.35, ry: 0 }; f?.(e, i); S.crowd.add(e); }); S.crowd.end(); };
+    return {
+      show(t) { cake.rotation.y = Math.sin(t * 4) * 0.4; draw(t); bub.forEach((g, i) => { g.scale.setScalar(Math.max(0.001, outBack(seg(t, T(i), T(i) + 0.3)) * BS)); g.position.y = 5.9 + Math.sin(t * 1.8 + i) * 0.06; }); },
+      reveal(t) {
+        if (!this.i) { this.i = 1; cake.visible = false; says.forEach((_, i) => { if (i !== liar) S.onReveal(0.4 + i * 0.12, () => { const m = S.mesh('item:check:green', 0.9, X(i) + 1.45, 4.85, 2.2, { fit: 'max' }); m.userData.pop = 0; (S.extras ||= []).push(m); S.sfx('count', i); }); }); S.onReveal(1.15, () => { S.sfx('siren'); const m = S.mesh('item:cross:red', 2.1, X(liar), 5.9, 2.4, { fit: 'max' }); m.userData.pop = 0; (S.extras ||= []).push(m); S.spark(X(liar), 5.9, 2.4, [0xff4d4f, 0xffffff], 24); }); S.onReveal(2.3, () => { S.spot(X(thief), 1.5, 0.4); S.sfx('win'); cake.visible = true; cake.scale.setScalar(1.5); cake.rotation.y = 0; card[thief].scale.setScalar(1.25); S.poof(X(thief), 2.4, 1.6, [0xffb9d6, 0xffffff], 20); }); }
+        S.fire(S.rcues, t); bub.forEach((g, i) => { g.rotation.z = i === liar && t > 0.8 && t < 1.6 ? Math.sin(t * 50) * 0.08 : 0; }); draw(t + 99, (e, i) => { if (i === thief && t > 2.3) { e.al = e.ar = 2.7; e.y += Math.abs(Math.sin(t * 7)) * 0.3; } else if (i === liar && t > 1.15) { e.head = Math.sin(t * 14) * 0.5; e.al = e.ar = 1.9; } }); cake.position.set(X(thief) + 1.5, 2.9 + Math.sin(t * 4) * 0.1, 2.4);
+      },
     };
   },
   bushes(S, q) {

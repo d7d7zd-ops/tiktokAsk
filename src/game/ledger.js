@@ -6,7 +6,7 @@ import { GEN, META, optionId } from '../levels/gen.js';
  *  - 正确字母 A/B/C/D 均衡且尽量不连号，防止押宝
  *  - 关卡按难度曲线抽取，同题型不会短时间重复
  */
-/** 一局几题；难度逐步升高。两种排法隔局轮换，让 18 个题型的题库消耗得一样快 */
+/** 一局几题；难度逐步升高。两种排法隔局轮换，让 22 个题型的题库消耗得一样快 */
 export const ROUNDS = 7;
 const TIERS = [[1, 1, 2, 2, 3, 3, 4], [1, 1, 2, 2, 3, 4, 4]];
 export const tierOf = (game, round) => TIERS[game % 2][round - 1];
